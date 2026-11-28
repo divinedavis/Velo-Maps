@@ -20,6 +20,10 @@ GET /route?from=<lat>,<lon>&to=<lat>,<lon>[&bearing=<0-359>&clear=<1-200>][&avoi
     the closures, asked again without them (the trip may start or end inside one).
     "velo_closures": [{"name", "until", "lines": [[[lat, lon], …]]}] — what the app draws.
 
+GET /route/closures   header X-Velo-App: <APP_TOKEN>
+    → {"velo_closures": [...]}: every NYC street closure on now, same shape, so the app can
+      draw them (yellow) before a trip is planned (owner, 11/28). No Mapbox request.
+
 Guards (owner rule: never blow the budget):
   * a hard daily cap on requests sent to Mapbox (DAILY_ROUTES, default 3000 ≈ 90k a month,
     under Mapbox's free monthly allowance) → 429 once reached; the app falls back to the
@@ -146,10 +150,16 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/route/health":
             state = "ok" if MAPBOX else "ok (no mapbox token)"
             return self.send(200, f"{state}; {len(FEED.now_active())} street closures active".encode())
-        if url.path != "/route":
+        if url.path not in ("/route", "/route/closures"):
             return self.send(404)
         if self.headers.get("X-Velo-App") != TOKEN:
             return self.send(403)
+        if url.path == "/route/closures":
+            # Every closure on now (or within the half-hour lead), for the map before a trip.
+            # No Mapbox call, so nothing from the budget; nothing about the rider is sent.
+            on = FEED.now_active()
+            body = {"velo_closures": closures.summary([(c, c["blocks"]) for c in on])}
+            return self.send(200, json.dumps(body, separators=(",", ":")).encode(), "application/json")
         q = parse_qs(url.query)
         a, b = parse((q.get("from") or [""])[0]), parse((q.get("to") or [""])[0])
         if not a or not b:

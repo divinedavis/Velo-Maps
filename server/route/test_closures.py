@@ -195,6 +195,21 @@ class Proxy(unittest.TestCase):
         with urllib.request.urlopen(req, timeout=5) as r:
             return json.loads(r.read())
 
+    def test_closures_list_for_the_map_needs_the_app_token_and_spends_nothing(self):
+        out = self.get_path("/route/closures")
+        self.assertEqual(self.calls, [])
+        self.assertEqual([x["name"] for x in out["velo_closures"]], ["Test Parade"])
+        self.assertEqual(len(out["velo_closures"][0]["lines"]), 5)
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(f"http://127.0.0.1:{self.server.server_port}/route/closures", timeout=5)
+        self.assertEqual(e.exception.code, 403)
+
+    def get_path(self, path):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.server.server_port}{path}",
+                                     headers={"X-Velo-App": os.environ["APP_TOKEN"]})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return json.loads(r.read())
+
     crosstown = f"from={LAT0 + 2 * BLOCK:.6f},{LON0 - 0.01:.6f}&to={LAT0 + 2 * BLOCK:.6f},{LON0 + 0.01:.6f}"
 
     def test_closures_sent_and_route_through_them_dropped(self):
