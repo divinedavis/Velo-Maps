@@ -1,0 +1,3 @@
+The map now opens flat (2D), looking straight down like Apple Maps. Tap 3D under the map modes button to tilt it, and tap 2D to flatten it again.
+
+To test, open Velo and check the map starts flat with the button reading 3D.

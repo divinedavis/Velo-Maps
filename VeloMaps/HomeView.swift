@@ -161,7 +161,8 @@ struct HomeView: View {
     @State private var showModes = false
     @State private var picking: SavedPlace.Kind?
     @State private var etas: [UUID: Int] = [:]
-    @State private var pitched = true
+    /// The home map opens flat, like Apple Maps (owner, 11/28: "This should start in 2d").
+    @State private var pitched = false
     @State private var category: PlaceCategory?
     @State private var categoryResults: [NearbyPlace] = []
     @State private var showRecents = false

@@ -78,7 +78,11 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(satellite.isSelected)
         XCTAssertTrue(app.switches["traffic-toggle"].exists)
         app.buttons["close-map-modes"].tap()
-        XCTAssertTrue(app.buttons["toggle-3d"].waitForExistence(timeout: 5))
+        let flat = app.buttons["toggle-3d"]
+        XCTAssertTrue(flat.waitForExistence(timeout: 5))
+        XCTAssertEqual(flat.label, "Show 3D map", "the map opens flat (2D); the button offers 3D")
+        flat.tap()
+        XCTAssertEqual(flat.label, "Show flat map")
         XCTAssertTrue(app.buttons["locate"].exists)
     }
 }
