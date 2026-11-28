@@ -15,7 +15,7 @@ struct TripActions: View {
             if !trip.live { demoPicker }
             VStack(spacing: 0) {
                 Button(action: onAddStop) {
-                    ActionRow(icon: "plus", tint: .blue, title: trip.stop == nil ? "Add Stop" : "Change Stop",
+                    ActionRow(icon: "plus", tint: ActionRow.blue, title: trip.stop == nil ? "Add Stop" : "Change Stop",
                               detail: trip.stop?.name)
                 }
                 .buttonStyle(.plain)
@@ -23,7 +23,7 @@ struct TripActions: View {
                 divider
                 // The iPhone share sheet: where the rider is going, minutes left, arrival time.
                 ShareLink(item: trip.shareText) {
-                    ActionRow(icon: "person.wave.2.fill", tint: .green, title: "Share ETA")
+                    ActionRow(icon: "person.wave.2.fill", tint: ActionRow.green, title: "Share ETA")
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("share-trip")
@@ -46,7 +46,10 @@ struct TripActions: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("voice-controls")
             }
-            .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            // Solid, not see-through glass: the audit measured this text against the red route
+            // line on the map behind the card (11/28). Apple uses solid grouped rows here too.
+            .background(Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
     }
 
@@ -66,6 +69,11 @@ struct TripActions: View {
 
 /// One large row: a coloured icon, the action, and (optionally) its current value.
 private struct ActionRow: View {
+    /// Apple's blue and green are too light on the light glass card (accessibility audit,
+    /// 11/28); deeper in light mode, the system colours in dark.
+    static let blue = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemBlue : UIColor(red: 0, green: 0.33, blue: 0.78, alpha: 1) })
+    static let green = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemGreen : UIColor(red: 0.05, green: 0.45, blue: 0.18, alpha: 1) })
+
     let icon: String
     let tint: Color
     let title: String

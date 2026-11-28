@@ -271,20 +271,23 @@ final class RideScreenUITests: XCTestCase {
         }
     }
 
-    /// The speed-limit sign stays put whether or not a turn banner is showing (owner, 11/8).
-    func testSpeedLimitSignDoesNotMoveWithTheBanner() {
-        var tops: [CGFloat] = []
-        for args in [["-turnAhead", "60"], ["-turnAhead", "600"], ["-demo", "drive", "-signAhead", "60", "-signIndex", "1"]] {
+    /// The speed-limit sign sits directly under the turn banner (owner, 11/28), or near the
+    /// top of the screen when no banner is up.
+    func testSpeedLimitSignSitsDirectlyUnderTheBanner() {
+        for args in [["-turnAhead", "60"], ["-demo", "drive", "-signAhead", "60", "-signIndex", "1"], ["-turnAhead", "600"]] {
             let app = XCUIApplication()
             app.launchArguments += ["-demo", "bus", "-paused", "YES"] + args
             app.launch()
             let sign = app.descendants(matching: .any)["speed-limit"]
             XCTAssertTrue(sign.waitForExistence(timeout: 10))
             let banner = app.descendants(matching: .any)["turn-banner"]
-            if banner.exists { XCTAssertGreaterThanOrEqual(sign.frame.minY, banner.frame.maxY, "sign under the banner") }
-            tops.append(sign.frame.minY)
+            if banner.exists {
+                let gap = sign.frame.minY - banner.frame.maxY
+                XCTAssertTrue(gap >= 0 && gap <= 16, "sign should be just under the banner, gap \(gap) (\(args))")
+            } else {
+                XCTAssertLessThan(sign.frame.minY, 120, "no banner: the sign moves up under the status bar")
+            }
             app.terminate()
         }
-        XCTAssertEqual(Set(tops.map { Int($0.rounded()) }).count, 1, "sign moved: \(tops)")
     }
 }

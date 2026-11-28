@@ -4,4 +4,6 @@ The route preview now fits the whole route in the map above the sheet, so neithe
 
 Swiping the driving card up now shows four large buttons, like Apple Maps: Add Stop, Share ETA, Report an Incident and Voice Controls. Add Stop lets you search for a place and drives you there on the way to your destination, then carries on. Report an Incident opens the report menu. Voice Controls turns spoken directions on or off. The map settings that used to be there (map appearance, 3D buildings, reported potholes) are now in the Map Modes sheet on the home screen.
 
-To test, open Velo in New York City and look for yellow lines on closed streets, plan a trip and check the whole route shows above the sheet, then start the drive, swipe the card up and add a stop.
+The speed limit sign now sits directly under the turn banner at the top, instead of lower down the screen, and moves up under the status bar when there is no turn coming.
+
+To test, open Velo in New York City and look for yellow lines on closed streets, plan a trip and check the whole route shows above the sheet, then start the drive, swipe the card up and add a stop. Check the speed limit sign sits right under the turn banner.
