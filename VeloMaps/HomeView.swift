@@ -555,9 +555,8 @@ struct HomeView: View {
     private func previewCard(_ r: Route) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(Int(((r.duration ?? r.length / r.etaSpeed) / 60).rounded(.up)))")
-                    .scaledFont(52, .bold, .rounded).monospacedDigit()
-                Text("min").scaledFont(20, .semibold)
+                BigTripTime(minutes: Int(((r.duration ?? r.length / r.etaSpeed) / 60).rounded(.up)))
+                    .accessibilityIdentifier("preview-time")
                 Spacer()
                 Text(walkDistance(r.length)).scaledFont(17, .semibold).monospacedDigit()
             }

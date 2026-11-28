@@ -1,0 +1,3 @@
+Trip times over an hour now read in hours, like Apple Maps: a 63 minute drive shows as 1 hr 3 min, and two hours shows as 2 hr. This applies to the route preview, the driving card, the turn banner, the drive times on your saved places and the text Share ETA sends.
+
+To test, plan a drive that takes more than an hour and check the preview reads in hours and minutes, then start it and check the driving card does too.

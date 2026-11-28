@@ -432,7 +432,7 @@ final class Trip: ObservableObject {
     var shareText: String {
         let arrive = Date().addingTimeInterval(Double(minutesLeft) * 60).formatted(date: .omitted, time: .shortened)
         let what = route.kind == .bus ? "on the \(route.line)" : "driving"
-        return "I'm \(what) to \(route.destination), about \(minutesLeft) min away (arriving around \(arrive)). Shared from Velo Maps."
+        return "I'm \(what) to \(route.destination), about \(TripTime.text(minutesLeft)) away (arriving around \(arrive)). Shared from Velo Maps."
     }
 
     /// Switch demo route (settings): start over at the beginning with fresh demo reports.

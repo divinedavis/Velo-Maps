@@ -60,8 +60,8 @@ struct GlassSheetCard: View {
                     LineBadge(line: trip.route.line)
                     Text("→ \(trip.route.destination)").scaledFont(16, .bold)
                     HStack(spacing: 16) {
-                        stat("clock", "\(trip.minutesLeft)", "min")
-                        stat("person.2.fill", "10", "passengers")
+                        stat("clock", TripTime.parts(trip.minutesLeft))
+                        stat("person.2.fill", [("10", "passengers")])
                     }
                 }
                 Spacer()
@@ -91,11 +91,13 @@ struct GlassSheetCard: View {
         .accessibilityIdentifier("trip-card")
     }
 
-    private func stat(_ icon: String, _ value: String, _ unit: String) -> some View {
+    private func stat(_ icon: String, _ parts: [(value: String, unit: String)]) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Image(systemName: icon).scaledFont(12, .semibold).foregroundStyle(.secondary)
-            Text(value).scaledFont(22, .bold, .rounded).monospacedDigit()
-            Text(unit).scaledFont(12, .medium).foregroundStyle(.secondary)
+            ForEach(Array(parts.enumerated()), id: \.offset) { _, p in
+                Text(p.value).scaledFont(22, .bold, .rounded).monospacedDigit()
+                Text(p.unit).scaledFont(12, .medium).foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -133,7 +135,7 @@ struct GlassPillCard: View {
                         Text("Next · \(trip.nextStopName)")
                             .scaledFont(15, .bold)
                             .lineLimit(1)
-                        Text("\(trip.minutesLeft) min to \(shortDest) · 10 aboard")
+                        Text("\(TripTime.text(trip.minutesLeft)) to \(shortDest) · 10 aboard")
                             .scaledFont(12, .medium)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
@@ -187,7 +189,7 @@ struct GlassClusterCard: View {
                 }
                 HStack(spacing: 8) {
                     tile(title: "Next stop", value: trip.nextStopName.replacingOccurrences(of: "CPW / ", with: ""), big: false)
-                    tile(title: "Arrive in", value: "\(trip.minutesLeft) min", big: true)
+                    tile(title: "Arrive in", value: TripTime.text(trip.minutesLeft), big: true)
                     tile(title: "On board", value: "10", big: true)
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -270,12 +272,7 @@ struct GlassHeroCard: View {
                 if trip.turnStyle == 4 { TurnRowInCard(trip: trip) }
                 // .lastTextBaseline puts "9 min" on the same line as the "10 aboard" row.
                 HStack(alignment: .lastTextBaseline) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(trip.minutesLeft)")
-                            .scaledFont(64, .bold, .rounded)
-                            .monospacedDigit()
-                        Text("min").scaledFont(22, .medium).foregroundStyle(.primary)
-                    }
+                    BigTripTime(minutes: trip.minutesLeft, number: 64, unit: 22, unitWeight: .medium)
                     Spacer()
                     VStack(alignment: .trailing, spacing: 6) {
                         LineBadge(line: trip.route.line)
@@ -382,7 +379,7 @@ struct GlassActivityCard: View {
                 Text(trip.route.destination.replacingOccurrences(of: "CPW / ", with: ""))
                     .scaledFont(13, .bold)
                 Spacer()
-                Text("\(trip.minutesLeft) min")
+                Text(TripTime.text(trip.minutesLeft))
                     .scaledFont(20, .bold, .rounded).monospacedDigit()
             }
             GeometryReader { g in

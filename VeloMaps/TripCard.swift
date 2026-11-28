@@ -35,7 +35,7 @@ struct TripCard: View {
                     .scaledFont(15, .bold)
                     .accessibilityIdentifier("trip-destination")
                 HStack(spacing: 14) {
-                    stat(icon: "clock", value: "\(trip.minutesLeft)", unit: "min")
+                    stat(icon: "clock", value: TripTime.text(trip.minutesLeft), unit: "")
                     stat(icon: "person.2.fill", value: "10", unit: "passengers")
                 }
             }

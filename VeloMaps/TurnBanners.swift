@@ -153,7 +153,7 @@ struct TurnBannerIsland: View {
                 }
                 .foregroundStyle(.white)
                 Spacer(minLength: 0)
-                Text("\(trip.minutesLeft) min")
+                Text(TripTime.text(trip.minutesLeft))
                     .scaledFont(15, .semibold).monospacedDigit()
                     .foregroundStyle(.white.opacity(0.8))
                     .padding(.trailing, 8)

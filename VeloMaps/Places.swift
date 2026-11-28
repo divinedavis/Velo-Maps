@@ -154,9 +154,7 @@ enum PlaceETA {
         return max(1, Int((eta.expectedTravelTime / 60).rounded()))
     }
 
-    static func text(_ minutes: Int) -> String {
-        minutes < 60 ? "\(minutes) min" : "\(minutes / 60) hr \(minutes % 60) min"
-    }
+    static func text(_ minutes: Int) -> String { TripTime.text(minutes) }
 }
 
 /// Home map look (Map Modes sheet). Driving always shows traffic.
