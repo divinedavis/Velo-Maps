@@ -35,6 +35,7 @@
 		5B2D53144797D934220E9E5E /* Route.swift in Sources */ = {isa = PBXBuildFile; fileRef = E59DFE1A61C6B95197EE6035 /* Route.swift */; };
 		5B3454E05C93F19B200E6DB8 /* cue-in-300-feet.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 639C9DAE501F204B83E1FA96 /* cue-in-300-feet.mp3 */; };
 		5B67C5F05913D5B1F61B21FC /* voice_cues.json in Resources */ = {isa = PBXBuildFile; fileRef = 8C1B3DB863EB563F650C63B7 /* voice_cues.json */; };
+		5D4D3ED8DD248F70F614ECBB /* ClosureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16098719CB62C54086E2257 /* ClosureTests.swift */; };
 		5EA8873A645ACF8C6E9BED97 /* PlacesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58AC9F4A77C1925CFA7BCFA2 /* PlacesTests.swift */; };
 		636735F11441A21259148A94 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6E9F700D58E702F1719CC20 /* HomeView.swift */; };
 		6A1A5DD6EB3103FEFEF22427 /* SpeedLimitCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52EC3CAA5A571431A6A62E66 /* SpeedLimitCacheTests.swift */; };
@@ -96,6 +97,7 @@
 		E80AFF314EE51D908F61DAEB /* SpeedLimitCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E2739A749881708B3B6DC03 /* SpeedLimitCache.swift */; };
 		E9F25F5F6DDA46FE3A987EC3 /* VoiceCueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF40C3B07DE63DD8561EC4C7 /* VoiceCueTests.swift */; };
 		EC23C54C85E2C355F28120F3 /* cue-in-1-9-miles.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 64D6C5F6CEFADA2DCD6149A9 /* cue-in-1-9-miles.mp3 */; };
+		EC48C25C97B0258BC6636D80 /* Closures.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBEC96B87C1BBBCBD59BAC39 /* Closures.swift */; };
 		EDAA7E27CCFFE2E103B67F68 /* Router.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9EA014A1B1A9F1B89B4E58F /* Router.swift */; };
 		EDD9340B0BC420E8645A20CE /* ReportMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2508B8D1102329ADD59647AD /* ReportMenu.swift */; };
 		FCFF17518389098CB3EF78A0 /* AccessibilityAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F83616889070531F0DC14C2 /* AccessibilityAuditTests.swift */; };
@@ -197,6 +199,7 @@
 		B3E33F3FAF4A874440BDC5F6 /* cue-in-1-3-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-3-miles.mp3"; sourceTree = "<group>"; };
 		B52417DE787BF88ED7B6F105 /* cue-turn-right-onto-west-72nd-street.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-turn-right-onto-west-72nd-street.mp3"; sourceTree = "<group>"; };
 		BB2EA03D09BAB2FA43DD8628 /* cue-in-1-8-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-8-miles.mp3"; sourceTree = "<group>"; };
+		BBEC96B87C1BBBCBD59BAC39 /* Closures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Closures.swift; sourceTree = "<group>"; };
 		BE4DAE7EBC92850FEAB0FB9A /* cue-in-0-2-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-0-2-miles.mp3"; sourceTree = "<group>"; };
 		C803D127340667FB58AAFF5D /* cue-in-700-feet.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-700-feet.mp3"; sourceTree = "<group>"; };
 		CF5EF4817A96247E4FC4190B /* cue-in-1-4-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-4-miles.mp3"; sourceTree = "<group>"; };
@@ -207,6 +210,7 @@
 		DD48A387561B5C9BA8A43F2E /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
 		DE1F27481046F152E05410B1 /* cue-arriving-at-your-stop-columbus-av-w-96-st.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-arriving-at-your-stop-columbus-av-w-96-st.mp3"; sourceTree = "<group>"; };
 		DEDE76D5B14EF54133611354 /* cue-arrive-at-columbus-av-w-96-st.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-arrive-at-columbus-av-w-96-st.mp3"; sourceTree = "<group>"; };
+		E16098719CB62C54086E2257 /* ClosureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClosureTests.swift; sourceTree = "<group>"; };
 		E59DFE1A61C6B95197EE6035 /* Route.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Route.swift; sourceTree = "<group>"; };
 		E92A7B1D48DEE15BD4AD46A0 /* cue-in-100-feet.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-100-feet.mp3"; sourceTree = "<group>"; };
 		ECA723F42416421F6CCC8733 /* cue-in-1-mile.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-mile.mp3"; sourceTree = "<group>"; };
@@ -243,6 +247,7 @@
 			isa = PBXGroup;
 			children = (
 				7717493AC18B33FE44A9369E /* CardDragTests.swift */,
+				E16098719CB62C54086E2257 /* ClosureTests.swift */,
 				9EDD3D5A530A44E8A75D7CAF /* HighwaySignTests.swift */,
 				99BEBC3D3926117767BDEC8F /* LaneTests.swift */,
 				5B7FDFAD3586C5C50FFD920C /* LiveNavigationTests.swift */,
@@ -276,6 +281,7 @@
 				EE86D9C8FF96A842F35F9E66 /* AppSecrets.swift */,
 				5F99356A7357375F7B849983 /* Assets.xcassets */,
 				58638E7E4637459B890F2932 /* CardDrag.swift */,
+				BBEC96B87C1BBBCBD59BAC39 /* Closures.swift */,
 				8F82542A3955B45288349195 /* CurrentRoadLabel.swift */,
 				7308FE227F042D1390486D35 /* DemoDrive.swift */,
 				F703AD5058236EE20B712C34 /* FasterRoute.swift */,
@@ -543,6 +549,7 @@
 			files = (
 				0E035AFDF5D7199F27DAEB2B /* AppSecrets.swift in Sources */,
 				E4B1D4ECB691315CB9A29C3E /* CardDrag.swift in Sources */,
+				EC48C25C97B0258BC6636D80 /* Closures.swift in Sources */,
 				C57FCF633091E3E4CF2DB602 /* CurrentRoadLabel.swift in Sources */,
 				0D8F6628C859A1B4263127A0 /* DemoDrive.swift in Sources */,
 				3A06AE62A59E879F44A0A666 /* FasterRoute.swift in Sources */,
@@ -579,6 +586,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A2EDB55B7C22038224C58862 /* CardDragTests.swift in Sources */,
+				5D4D3ED8DD248F70F614ECBB /* ClosureTests.swift in Sources */,
 				ABD81535D9E70B423548E466 /* HighwaySignTests.swift in Sources */,
 				968BB5776EDE98782F62025A /* LaneTests.swift in Sources */,
 				950264D9179E612DB4FF11BE /* LiveNavigationTests.swift in Sources */,
@@ -662,7 +670,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = CG89RY4W6R;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -804,7 +812,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 23;
+				CURRENT_PROJECT_VERSION = 24;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = CG89RY4W6R;
 				ENABLE_NS_ASSERTIONS = NO;
