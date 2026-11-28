@@ -93,6 +93,14 @@ final class Trip: ObservableObject {
     @Published private(set) var offRoute = false
     /// Live: the trip is over (arrived and ended, or "End ride").
     @Published private(set) var ended = false
+    /// New York City street closures near the trip (from the route server): drawn on the map;
+    /// one coming up ahead on the route triggers a detour (AppModel).
+    @Published private(set) var cityClosures: [CityClosure] = []
+    /// Spots the rider reported "Road closed" this trip, just past where they were: every later
+    /// route request avoids them (newest Router.maxAvoid).
+    private(set) var avoid: [CLLocationCoordinate2D] = []
+    /// Live: the rider just reported the road ahead closed → find a way around (AppModel).
+    @Published private(set) var wantsDetour = false
     private var arrived = false
 
     init(route: Route? = nil, defaults: UserDefaults = .standard, live: Bool = false) {
@@ -146,6 +154,17 @@ final class Trip: ObservableObject {
             paused = false
         } else {
             potholes = [700, 1450].map { Pothole(coordinate: route.position(at: $0).0, at: $0, mine: false) }
+        }
+        cityClosures = route.closures
+        // -demoClosures YES (previews): a city closure across the route a block ahead.
+        if defaults.bool(forKey: "demoClosures") {
+            let (c, h) = route.position(at: min(route.length, distance + 220))
+            func off(_ m: Double, _ bearing: Double) -> CLLocationCoordinate2D {
+                let r = (h + bearing) * .pi / 180
+                return .init(latitude: c.latitude + m * cos(r) / 110_540,
+                             longitude: c.longitude + m * sin(r) / (111_320 * cos(c.latitude * .pi / 180)))
+            }
+            cityClosures = [CityClosure(name: "Street fair", until: "", lines: [[off(60, 90), off(60, -90)], [off(40, 0), off(40, 180)]])]
         }
         // -demoReports YES (previews): a police and a road-closed marker just ahead.
         if defaults.bool(forKey: "demoReports") {
@@ -262,10 +281,29 @@ final class Trip: ObservableObject {
         offRouteFixes = 0
         lastGoodFix = nil
         offRoute = false
+        wantsDetour = false
         bannerManeuver = nil
         potholes = []          // positions were along the old line
+        if !newRoute.closures.isEmpty || !live { cityClosures = newRoute.closures }
         publish(force: true)
     }
+
+    /// Live: fresh closures from a route check (drawn even when the route stays the same).
+    func updateClosures(_ closures: [CityClosure]) {
+        if closures != cityClosures { cityClosures = closures }
+    }
+
+    /// Live: a closure is coming up on this route (or the rider reported one): switch to a
+    /// route around it, show and say it.
+    func detour(_ newRoute: Route, around closure: CityClosure?) {
+        reroute(newRoute)
+        let text = closure.map { "Road closed ahead for \($0.name). Rerouting" } ?? "Rerouting around the closed road"
+        announcement = Announcement(text: text)
+        if settings.voiceGuidance { say(VoiceCues.line(closure == nil ? text : "Road closed ahead. Rerouting")) }
+    }
+
+    /// Live: the detour request found nothing better; stop asking.
+    func detourFailed() { wantsDetour = false }
 
     /// Live: a clearly faster route came up mid-drive (FasterRoute): switch, show and say it.
     func switchToFaster(_ newRoute: Route, saves: TimeInterval) {
@@ -347,11 +385,18 @@ final class Trip: ObservableObject {
         if settings.voiceGuidance { say(VoiceCues.line(text)) }
     }
 
-    /// Police / Accident / Road closed: drop a marker at the vehicle's spot.
+    /// Police / Accident / Road closed: drop a marker at the vehicle's spot. Road closed, live:
+    /// remember the road just ahead (where the barrier is, not where the car stands, so the new
+    /// route can still leave from here) and ask for a way around it.
     func report(_ kind: ReportKind) {
         let (coord, _) = route.position(at: distance)
         reports.append(RoadReport(kind: kind, coordinate: coord))
+        guard kind == .closure, live else { return }
+        avoid = Array((avoid + [route.position(at: min(route.length, distance + Self.closedAhead)).0]).suffix(Router.maxAvoid))
+        wantsDetour = true
     }
+    /// Metres past the car where a reported closure is assumed to start.
+    static let closedAhead: CLLocationDistance = 40
 
     /// End the walking leg (walking screen's End): back to the start of the ride.
     func endWalk() {

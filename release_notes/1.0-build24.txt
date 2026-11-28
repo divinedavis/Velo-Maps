@@ -1,0 +1,7 @@
+Routes in New York City now go around streets the city has closed for parades, street fairs, processions and block parties. Velo reads the city's permitted events list every 15 minutes and avoids every closed block near your trip while the closure is on, starting half an hour before it begins.
+
+Closed blocks show on the map as dark red lines with white dashes, both on the route preview and while you drive. The route preview also says which closure the route goes around, for example "Avoids road closures: Macy's Thanksgiving Day Parade, until 12 PM".
+
+If a closure starts on your route while you are driving, Velo finds a way around it and says "Road closed ahead. Rerouting". Tapping Road closed in the + menu now does the same thing: it marks the road just ahead of you as closed and finds a route around it, and later reroutes on that trip will avoid it too.
+
+To test, plan a drive across a street listed as closed on NYC's events list, or tap Road closed during a drive and check the new route avoids that road.

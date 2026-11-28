@@ -33,6 +33,7 @@ struct TransitMapView: UIViewRepresentable {
         context.coordinator.syncRoute()
         context.coordinator.syncPotholes(show: showPotholes)
         context.coordinator.syncReports()
+        context.coordinator.syncClosures()
     }
 
     @MainActor
@@ -88,7 +89,21 @@ struct TransitMapView: UIViewRepresentable {
             }
             map.view(for: bus)?.image = BusAnnotation.image(for: trip.route.kind)   // bus or car
             cameraHeading = nil   // new route: start facing its first heading
+            drawnClosures = nil   // every overlay went: draw the closures again
         }
+
+        /// New York City street closures near the trip: each closed block as a dark red line
+        /// with white dashes (the road-closed look), under the route line.
+        func syncClosures() {
+            guard let map, drawnClosures != trip.cityClosures else { return }
+            drawnClosures = trip.cityClosures
+            map.removeOverlays(map.overlays.filter { $0 is ClosureLine || $0 is ClosureDash })
+            for line in trip.cityClosures.flatMap(\.lines) where line.count >= 2 {
+                map.insertOverlay(ClosureDash(coordinates: line, count: line.count), at: 0, level: .aboveRoads)
+                map.insertOverlay(ClosureLine(coordinates: line, count: line.count), at: 0, level: .aboveRoads)
+            }
+        }
+        private var drawnClosures: [CityClosure]?
 
         private var shownPotholes: Set<UUID> = []
         private var shownReports: Set<UUID> = []
@@ -220,6 +235,11 @@ struct TransitMapView: UIViewRepresentable {
                 r.lineCap = .butt; r.lineDashPattern = [7, 9]; return r
             case is LaneFaint:      // the other lanes of the road, faintly
                 r.strokeColor = UIColor.white.withAlphaComponent(0.55); r.lineWidth = 10; return r
+            case is ClosureLine:    // a closed block (city street closure)
+                r.strokeColor = UIColor(red: 0.45, green: 0.05, blue: 0.09, alpha: 0.9); r.lineWidth = 10; return r
+            case is ClosureDash:
+                r.strokeColor = UIColor.white.withAlphaComponent(0.95); r.lineWidth = 3
+                r.lineCap = .butt; r.lineDashPattern = [6, 6]; return r
             default: break
             }
             if overlay is RouteGlow {
@@ -272,6 +292,8 @@ final class LaneCore: MKPolyline {}
 final class LaneRibbon: MKPolyline {}
 final class LaneDash: MKPolyline {}
 final class LaneFaint: MKPolyline {}
+final class ClosureLine: MKPolyline {}
+final class ClosureDash: MKPolyline {}
 
 final class BusAnnotation: NSObject, MKAnnotation {
     @objc dynamic var coordinate = CLLocationCoordinate2D()

@@ -24,15 +24,17 @@ enum Router {
 
     /// The fastest route (what Start and reroutes use).
     static func drive(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
-                      moving: Moving? = nil) async throws -> Route {
-        guard let best = try await routes(from: from, to: to, name: name, moving: moving).first else { throw Failure(message: "No route found") }
+                      moving: Moving? = nil, avoid: [CLLocationCoordinate2D] = []) async throws -> Route {
+        guard let best = try await routes(from: from, to: to, name: name, moving: moving, avoid: avoid).first else { throw Failure(message: "No route found") }
         return best
     }
 
-    /// The best route and up to 2 alternatives, fastest first.
+    /// The best route and up to 2 alternatives, fastest first. `avoid`: spots the rider
+    /// reported closed (only the live-traffic source can avoid them; the server also avoids
+    /// New York City's own street closures, see CityClosure).
     static func routes(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
-                       moving: Moving? = nil) async throws -> [Route] {
-        if trafficEnabled, let r = try? await traffic(from: from, to: to, name: name, moving: moving), !r.isEmpty { return r }
+                       moving: Moving? = nil, avoid: [CLLocationCoordinate2D] = []) async throws -> [Route] {
+        if trafficEnabled, let r = try? await traffic(from: from, to: to, name: name, moving: moving, avoid: avoid), !r.isEmpty { return r }
         if let r = try? await osrm(from: from, to: to, name: name), !r.isEmpty { return r }
         return try await apple(from: from, to: to, name: name)
     }
@@ -62,7 +64,11 @@ enum Router {
         }
     }
 
-    static func trafficURL(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, moving: Moving?) -> URL {
+    /// The server takes at most this many reported spots (and checks each one).
+    static let maxAvoid = 5
+
+    static func trafficURL(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, moving: Moving?,
+                           avoid: [CLLocationCoordinate2D] = []) -> URL {
         var c = URLComponents(url: trafficBase, resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "from", value: String(format: "%.6f,%.6f", from.latitude, from.longitude)),
                         URLQueryItem(name: "to", value: String(format: "%.6f,%.6f", to.latitude, to.longitude))]
@@ -70,12 +76,17 @@ enum Router {
             c.queryItems! += [URLQueryItem(name: "bearing", value: "\(moving.bearing)"),
                               URLQueryItem(name: "clear", value: "\(moving.clear)")]
         }
+        if !avoid.isEmpty {
+            let spots = avoid.suffix(maxAvoid).map { String(format: "%.6f,%.6f", $0.latitude, $0.longitude) }
+            c.queryItems!.append(URLQueryItem(name: "avoid", value: spots.joined(separator: ";")))
+        }
         return c.url!
     }
 
     static func traffic(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
-                        moving: Moving? = nil, timeout: TimeInterval = 8) async throws -> [Route] {
-        var req = URLRequest(url: trafficURL(from: from, to: to, moving: moving))
+                        moving: Moving? = nil, avoid: [CLLocationCoordinate2D] = [],
+                        timeout: TimeInterval = 8) async throws -> [Route] {
+        var req = URLRequest(url: trafficURL(from: from, to: to, moving: moving, avoid: avoid))
         req.timeoutInterval = timeout
         req.setValue(AppSecrets.voiceToken, forHTTPHeaderField: "X-Velo-App")
         let (data, resp) = try await URLSession.shared.data(for: req)
@@ -95,11 +106,17 @@ enum Router {
         return try parseRoutes(data, destination: name)
     }
 
-    /// OSRM/Mapbox JSON → every route in it, fastest first.
+    /// OSRM/Mapbox JSON → every route in it, fastest first, each carrying the city street
+    /// closures our server avoided near the trip ("velo_closures").
     static func parseRoutes(_ data: Data, destination: String) throws -> [Route] {
         let json = try JSONDecoder().decode(OSRMResponse.self, from: data)
         guard json.code == "Ok" else { throw Failure(message: "No route found") }
-        let routes = json.routes.compactMap { try? route(from: $0, destination: destination) }
+        let closures = (json.velo_closures ?? []).map(\.closure).filter { !$0.lines.isEmpty }
+        let routes = json.routes.compactMap { r -> Route? in
+            guard var route = try? route(from: r, destination: destination) else { return nil }
+            route.closures = closures
+            return route
+        }
         guard !routes.isEmpty else { throw Failure(message: "No route found") }
         return routes.sorted { ($0.duration ?? .infinity) < ($1.duration ?? .infinity) }
     }
@@ -243,6 +260,8 @@ enum Router {
 struct OSRMResponse: Decodable {
     let code: String
     let routes: [OSRMRoute]
+    /// Added by our server: NYC street closures near the trip (absent from OSRM/Mapbox).
+    let velo_closures: [VeloClosure]?
 }
 struct OSRMRoute: Decodable {
     let distance: Double

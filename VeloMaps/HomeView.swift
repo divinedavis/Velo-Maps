@@ -50,12 +50,14 @@ final class AppModel: ObservableObject {
     /// On the route, every 1–3 minutes (FasterRoute.Policy, by distance left): ask for
     /// live-traffic routes from here and switch if one is clearly faster. Only with live traffic
     /// (the no-traffic fallbacks never change their answer mid-drive), never within 150 m of a
-    /// turn, never in the last few hundred metres, at most 1–2 switches a trip. The first check
-    /// is a full interval after Start, so a route is never swapped in its first minute.
+    /// turn, never in the last few hundred metres, at most 1–2 faster switches a trip. The first
+    /// check is a full interval after Start, so a route is never swapped in its first minute.
+    /// The same answer brings New York City's street closures near the trip (owner, 11/28: the
+    /// parade should reroute people): one that has come up ahead on this route — a parade that
+    /// started since Start — switches to the fastest route around it, whatever the time saved.
     private func checkForFasterRoute(_ trip: Trip, from fix: CLLocation) {
         let policy = FasterRoute.Policy.forRemaining(trip.route.length - trip.distance)
-        guard Router.trafficEnabled, !trip.offRoute, !checkingFaster, clearOfManeuver(trip),
-              fasterSwitches < policy.maxSwitches,
+        guard Router.trafficEnabled, !trip.offRoute, !trip.wantsDetour, !checkingFaster, clearOfManeuver(trip),
               Date().timeIntervalSince(lastFasterCheck) >= policy.checkEvery,
               trip.route.length - trip.distance > policy.minRemaining else { return }
         lastFasterCheck = Date()
@@ -65,8 +67,18 @@ final class AppModel: ObservableObject {
         Task {
             defer { checkingFaster = false }
             guard let candidates = try? await Router.traffic(from: fix.coordinate, to: dest, name: name,
-                                                             moving: Router.Moving(fix), timeout: FasterRoute.timeout),
-                  self.trip === trip, !trip.offRoute, clearOfManeuver(trip),
+                                                             moving: Router.Moving(fix), avoid: trip.avoid,
+                                                             timeout: FasterRoute.timeout),
+                  self.trip === trip, !trip.offRoute, clearOfManeuver(trip), let best = candidates.first
+            else { return }
+            trip.updateClosures(best.closures)
+            if let closed = ClosureCheck.ahead(on: trip.route, from: trip.distance, in: best.closures),
+               ClosureCheck.ahead(on: best, from: 0, in: best.closures) == nil {
+                trip.detour(best, around: closed)
+                loadLimits(for: trip)
+                return
+            }
+            guard fasterSwitches < policy.maxSwitches,
                   let (route, saves) = FasterRoute.pick(current: trip.route, at: trip.distance, candidates: candidates)
             else { return }
             fasterSwitches += 1
@@ -94,22 +106,38 @@ final class AppModel: ObservableObject {
         trip = nil
     }
 
-    /// Feed each GPS fix to the trip; reroute (at most every 15 s) after leaving the route.
+    /// Feed each GPS fix to the trip; reroute (at most every 15 s) after leaving the route, and
+    /// right away (at most every 5 s) after the rider reports the road ahead closed.
     func handle(_ fix: CLLocation) {
         startIfAsked(from: fix)
         guard let trip, trip.live else { return }
         trip.update(fix: fix)
+        if trip.wantsDetour, !rerouting, Date().timeIntervalSince(lastReroute) > 5 {
+            reroute(trip, from: fix, detour: true)
+            return
+        }
         checkForFasterRoute(trip, from: fix)
-        guard trip.offRoute, Date().timeIntervalSince(lastReroute) > 15 else { return }
+        guard trip.offRoute, !rerouting, Date().timeIntervalSince(lastReroute) > 15 else { return }
+        reroute(trip, from: fix, detour: false)
+    }
+    private var rerouting = false
+
+    private func reroute(_ trip: Trip, from fix: CLLocation, detour: Bool) {
         lastReroute = Date()
         lastFasterCheck = Date()
+        rerouting = true
         let dest = trip.route.stops[trip.route.stops.count - 1].coordinate
         let name = trip.route.destination
         Task {
-            if let r = try? await Router.drive(from: fix.coordinate, to: dest, name: name, moving: Router.Moving(fix)), self.trip === trip {
-                trip.reroute(r)
-                loadLimits(for: trip)
-            }
+            defer { rerouting = false }
+            let r = try? await Router.drive(from: fix.coordinate, to: dest, name: name, moving: Router.Moving(fix), avoid: trip.avoid)
+            guard self.trip === trip else { return }
+            // A fallback router (no traffic server) can't avoid the reported spot: don't claim a
+            // detour that drives straight back into it.
+            guard let r, !(detour && trip.avoid.last.map { ClosureCheck.passes(r, $0) } == true)
+            else { if detour { trip.detourFailed() }; return }
+            if detour { trip.detour(r, around: nil) } else { trip.reroute(r) }
+            loadLimits(for: trip)
         }
     }
 }
@@ -172,6 +200,11 @@ struct HomeView: View {
                     }
                 }
                 if let preview {
+                    // City street closures the route goes around: dark red with white dashes.
+                    ForEach(Array(preview.closures.flatMap(\.lines).enumerated()), id: \.offset) { _, line in
+                        MapPolyline(coordinates: line).stroke(Color(red: 0.45, green: 0.05, blue: 0.09), lineWidth: 8)
+                        MapPolyline(coordinates: line).stroke(.white, style: StrokeStyle(lineWidth: 2.5, dash: [5, 5]))
+                    }
                     MapPolyline(coordinates: preview.points).stroke(Color.tripRed(.light), lineWidth: 7)
                     Marker(preview.destination, coordinate: preview.points[preview.points.count - 1]).tint(Color.tripRed(.light))
                 } else if category != nil {
@@ -442,6 +475,12 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(r.destination).scaledFont(17, .bold).lineLimit(2)
                     if let via = r.via { Text("via \(via)").scaledFont(14, .medium).foregroundStyle(Color.primary.opacity(0.75)) }
+                    if let note = ClosureCheck.note(r.closures) {
+                        Label(note, systemImage: "road.lanes.curved.right")
+                            .scaledFont(14, .semibold).lineLimit(2)
+                            .foregroundStyle(Color.primary.opacity(0.85))
+                            .accessibilityIdentifier("closure-note")
+                    }
                 }
                 Spacer()
                 let saved = places.row.contains { $0.sameSpot(as: destinationPlace(r)) }

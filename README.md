@@ -38,8 +38,9 @@ A few of the things you can do with Velo Maps:
 * **Highway signs** — entrance and exit signs use the destination wording and exit numbers from OpenStreetMap, never invented text.
 * **Speed limits** — shown as a US speed-limit sign, from OpenStreetMap data cached on the device.
 * **Live traffic and faster routes** — routes use live traffic when available, and the app keeps checking for a faster route while you drive and switches when the saving is worth it.
+* **Street closures in New York City** — routes go around streets the city has closed for parades, street fairs and block parties, using NYC's permitted-events data. Closed blocks are drawn on the map, and if one comes up ahead while you drive, the app reroutes you.
 * **Spoken directions** — a natural voice for common prompts, falling back to recorded clips and then the iPhone's own voice.
-* **Road reports** — one tap to mark a pothole, police, an accident or a closed road.
+* **Road reports** — one tap to mark a pothole, police, an accident or a closed road. Reporting a closed road finds you a way around it.
 * **Walking mode** — a simpler glanceable screen for the walk at the end of a trip.
 * **Home and search** — an Apple Maps-style sheet with search, recent places and suggestions.
 
@@ -79,8 +80,10 @@ Run the tests with `./scripts/run_tests.sh` (`unit`, `ui` or `perf` to run one s
 | `marketing/` | App icon, screenshots and App Store creative |
 | `release_notes/` | What changed in each TestFlight build |
 
+The routing proxy also reads New York City's permitted-events list every 15 minutes, matches each closed stretch ("6 AVENUE between WEST 59 STREET and WEST 34 STREET") to OpenStreetMap streets, and asks Mapbox to avoid the middle of each closed block (`server/route/closures.py`; the street index is built by `scripts/build_closure_streets.sh`).
+
 Routing tries live traffic first, then OSRM with alternatives, then Apple's own directions, and uses the fastest result. Every paid service sits behind a server-side proxy with a hard daily cap, so the app itself never holds a provider key.
 
 ## Acknowledgments
 
-Map data from Apple MapKit and © OpenStreetMap contributors. Routing by OSRM and Mapbox.
+Map data from Apple MapKit and © OpenStreetMap contributors. Routing by OSRM and Mapbox. Street closures from [NYC Open Data](https://opendata.cityofnewyork.us/) (NYC Permitted Event Information).

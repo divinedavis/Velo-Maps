@@ -117,6 +117,9 @@ struct Route {
     private var sampleRight: [CLLocationDirection] = []
     /// Expected travel time for the whole route (seconds), from the router; nil = estimate.
     var duration: Double?
+    /// Live-traffic routes: New York City street closures near the trip that the route was
+    /// planned around (CityClosure); drawn on the map, and checked ahead while driving.
+    var closures: [CityClosure] = []
     /// Live routes: posted limits along the route (SpeedLimits); empty = use the roads' own.
     var limitChanges: [(start: Double, mph: Int)] = []
 
