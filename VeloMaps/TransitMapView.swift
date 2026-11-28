@@ -92,14 +92,14 @@ struct TransitMapView: UIViewRepresentable {
             drawnClosures = nil   // every overlay went: draw the closures again
         }
 
-        /// New York City street closures near the trip: each closed block as a dark red line
-        /// with white dashes (the road-closed look), under the route line.
+        /// New York City street closures near the trip: each closed block as a yellow line on a
+        /// darker edge (as on the map before the trip), under the route line.
         func syncClosures() {
             guard let map, drawnClosures != trip.cityClosures else { return }
             drawnClosures = trip.cityClosures
-            map.removeOverlays(map.overlays.filter { $0 is ClosureLine || $0 is ClosureDash })
+            map.removeOverlays(map.overlays.filter { $0 is ClosureLine || $0 is ClosureFill })
             for line in trip.cityClosures.flatMap(\.lines) where line.count >= 2 {
-                map.insertOverlay(ClosureDash(coordinates: line, count: line.count), at: 0, level: .aboveRoads)
+                map.insertOverlay(ClosureFill(coordinates: line, count: line.count), at: 0, level: .aboveRoads)
                 map.insertOverlay(ClosureLine(coordinates: line, count: line.count), at: 0, level: .aboveRoads)
             }
         }
@@ -235,11 +235,10 @@ struct TransitMapView: UIViewRepresentable {
                 r.lineCap = .butt; r.lineDashPattern = [7, 9]; return r
             case is LaneFaint:      // the other lanes of the road, faintly
                 r.strokeColor = UIColor.white.withAlphaComponent(0.55); r.lineWidth = 10; return r
-            case is ClosureLine:    // a closed block (city street closure)
-                r.strokeColor = UIColor(red: 0.45, green: 0.05, blue: 0.09, alpha: 0.9); r.lineWidth = 10; return r
-            case is ClosureDash:
-                r.strokeColor = UIColor.white.withAlphaComponent(0.95); r.lineWidth = 3
-                r.lineCap = .butt; r.lineDashPattern = [6, 6]; return r
+            case is ClosureLine:    // a closed block (city street closure): the darker edge
+                r.strokeColor = ClosureCheck.edge; r.lineWidth = 10; return r
+            case is ClosureFill:    // and the yellow line on it
+                r.strokeColor = ClosureCheck.yellow; r.lineWidth = 6; return r
             default: break
             }
             if overlay is RouteGlow {
@@ -293,7 +292,7 @@ final class LaneRibbon: MKPolyline {}
 final class LaneDash: MKPolyline {}
 final class LaneFaint: MKPolyline {}
 final class ClosureLine: MKPolyline {}
-final class ClosureDash: MKPolyline {}
+final class ClosureFill: MKPolyline {}
 
 final class BusAnnotation: NSObject, MKAnnotation {
     @objc dynamic var coordinate = CLLocationCoordinate2D()

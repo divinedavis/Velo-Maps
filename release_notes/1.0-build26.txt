@@ -1,0 +1,7 @@
+Streets New York City has closed for parades, street fairs and block parties now show on the map as yellow lines as soon as you open Velo, before you plan a trip. The map checks for new closures every 15 minutes while you are in or near the city. Closed streets are yellow everywhere now: before a trip, on the route preview and while you drive.
+
+The route preview now fits the whole route in the map above the sheet, so neither end hides under the sheet or the status bar, and the map glides to it like Apple Maps. It refits when you move the sheet up or down.
+
+Swiping the driving card up now shows four large buttons, like Apple Maps: Add Stop, Share ETA, Report an Incident and Voice Controls. Add Stop lets you search for a place and drives you there on the way to your destination, then carries on. Report an Incident opens the report menu. Voice Controls turns spoken directions on or off. The map settings that used to be there (map appearance, 3D buildings, reported potholes) are now in the Map Modes sheet on the home screen.
+
+To test, open Velo in New York City and look for yellow lines on closed streets, plan a trip and check the whole route shows above the sheet, then start the drive, swipe the card up and add a stop.

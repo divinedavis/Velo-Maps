@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 
 @main
 struct VeloMapsApp: App {
@@ -34,7 +35,8 @@ struct RootView: View {
     var body: some View {
         Group {
             if let trip = model.trip {
-                RideScreen(trip: trip, walk: model.walk) { model.end() }
+                RideScreen(trip: trip, walk: model.walk, here: { model.location.fix?.coordinate },
+                           addStop: { await model.addStop($0) }) { model.end() }
                     .id(ObjectIdentifier(trip))
             } else {
                 HomeView(model: model)
@@ -47,8 +49,13 @@ struct RootView: View {
 struct RideScreen: View {
     @ObservedObject var trip: Trip
     @ObservedObject var walk: Walk
+    /// Where the car is now (Add Stop searches near it).
+    var here: () -> CLLocationCoordinate2D? = { nil }
+    /// Add Stop: reroute via the stop; nil when done, else what went wrong.
+    var addStop: (TripStop) async -> String? = { _ in "Stops can be added on a real drive" }
     /// Live: the trip ended (End ride, or arrived) — back to "Where to?".
     var onExit: () -> Void = {}
+    @State private var showAddStop = false
     @State private var cardTop: CGFloat = 0
     @State private var showReportMenu = false
     @State private var toast: String?
@@ -69,6 +76,20 @@ struct RideScreen: View {
             guard let a else { return }
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
             showToast(a.text, keep: false)
+        }
+        .sheet(isPresented: $showAddStop) {
+            AddStopSheet(near: here(), add: addStop)
+                .dynamicTypeSize(...maxTextSize)
+                .presentationDetents([.large])
+        }
+    }
+
+    /// Report an Incident (trip options): shut the card, then open the "+" menu above it.
+    private func reportFromCard() {
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { trip.cardExpanded = false }
+        Task {
+            try? await Task.sleep(for: .seconds(0.35))
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) { showReportMenu = true }
         }
     }
 
@@ -202,7 +223,7 @@ struct RideScreen: View {
         case 1: GlassSheetCard(trip: trip)
         case 2: GlassPillCard(trip: trip)
         case 3: GlassClusterCard(trip: trip)
-        case 4: GlassHeroCard(trip: trip)
+        case 4: GlassHeroCard(trip: trip, onAddStop: { showAddStop = true }, onReport: reportFromCard)
         case 5: GlassActivityCard(trip: trip)
         default: TripCard(trip: trip)
         }

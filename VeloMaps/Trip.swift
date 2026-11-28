@@ -102,6 +102,11 @@ final class Trip: ObservableObject {
     /// Live: the rider just reported the road ahead closed → find a way around (AppModel).
     @Published private(set) var wantsDetour = false
     private var arrived = false
+    /// Live: a stop on the way (Add Stop, owner 11/28, like Apple Maps). Every reroute goes via
+    /// it until the car gets there (AppModel), then the trip carries on to the destination.
+    @Published private(set) var stop: TripStop?
+    /// Metres along the current route where the stop is.
+    private(set) var stopAt: CLLocationDistance = 0
 
     init(route: Route? = nil, defaults: UserDefaults = .standard, live: Bool = false) {
         self.settings = defaults
@@ -225,6 +230,7 @@ final class Trip: ObservableObject {
             // gliding down the planned road (seen 11/8 in a simulated drive).
             if !arrived, offRouteFixes == 0 { targetDistance = min(route.length, targetDistance + liveSpeed * dt) }
             distance += (targetDistance - distance) * (1 - exp(-dt / 0.5))
+            if let stop, targetDistance >= stopAt - 30 { reachStop(stop) }
             if !arrived, route.length - targetDistance < 20 { arrive() }
         } else {
             distance += speed * dt
@@ -285,7 +291,25 @@ final class Trip: ObservableObject {
         bannerManeuver = nil
         potholes = []          // positions were along the old line
         if !newRoute.closures.isEmpty || !live { cityClosures = newRoute.closures }
+        if let stop { stopAt = newRoute.snap(stop.coordinate, near: 0, behind: 0, ahead: .infinity).distance }
         publish(force: true)
+    }
+
+    /// Live: the rider added a stop; `newRoute` goes via it.
+    func addStop(_ stop: TripStop, route newRoute: Route) {
+        self.stop = stop
+        reroute(newRoute)
+        let text = "Stop added: \(stop.name)"
+        announcement = Announcement(text: text)
+        if settings.voiceGuidance { say(VoiceCues.line("Stop added")) }
+    }
+
+    /// Live: the car got to the stop; carry on to the destination.
+    private func reachStop(_ stop: TripStop) {
+        self.stop = nil
+        let text = "Arrived at \(stop.name). Continuing to \(route.destination)"
+        announcement = Announcement(text: text)
+        if settings.voiceGuidance { say(VoiceCues.line("Arrived at your stop. Continuing to your destination")) }
     }
 
     /// Live: fresh closures from a route check (drawn even when the route stays the same).
@@ -461,5 +485,15 @@ extension UserDefaults {
         case let s as String: return Double(s)
         default: return nil
         }
+    }
+}
+
+/// A stop on the way to the destination (Add Stop).
+struct TripStop: Equatable {
+    let name: String
+    let coordinate: CLLocationCoordinate2D
+
+    static func == (a: TripStop, b: TripStop) -> Bool {
+        a.name == b.name && a.coordinate.latitude == b.coordinate.latitude && a.coordinate.longitude == b.coordinate.longitude
     }
 }

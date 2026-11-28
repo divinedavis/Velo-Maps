@@ -167,6 +167,7 @@ class Proxy(unittest.TestCase):
 
     def setUp(self):
         self.calls = []
+        self.vias = []
         self.answers = []
         self.saved = (vr.directions, vr.MAPBOX, vr.FEED.now_active, vr.STATE)
         vr.MAPBOX = "pk.test"
@@ -174,8 +175,9 @@ class Proxy(unittest.TestCase):
         found = c.closures_from_events([event("6 AVENUE between WEST 30 STREET and WEST 35 STREET")], grid())
         vr.FEED.now_active = lambda: found
 
-        def fake(a, b, bearing=None, clear=None, points=()):
+        def fake(a, b, bearing=None, clear=None, points=(), via=None):
             self.calls.append(list(points))
+            self.vias.append(via)
             answer = self.answers.pop(0)
             if isinstance(answer, Exception):
                 raise answer
@@ -203,6 +205,36 @@ class Proxy(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(f"http://127.0.0.1:{self.server.server_port}/route/closures", timeout=5)
         self.assertEqual(e.exception.code, 403)
+
+    def test_a_stop_on_the_way_goes_to_mapbox_and_bad_ones_are_refused(self):
+        self.answers = [mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
+        self.get(self.crosstown + f"&via={LAT0 - 0.01:.6f},{LON0:.6f}")
+        self.assertEqual(self.vias, [(round(LAT0 - 0.01, 6), round(LON0, 6))])
+        for bad in ("junk", "91,0", "40.7,-74.0;40.8,-74.0"):
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                self.get(self.crosstown + "&via=" + bad)
+            self.assertEqual(e.exception.code, 400)
+        self.assertEqual(len(self.vias), 1, "a bad stop never reaches Mapbox")
+
+    def test_directions_asks_mapbox_for_two_legs_and_no_alternatives_with_a_stop(self):
+        seen = []
+
+        class Answer:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return b"{}"
+        saved = vr.urllib.request.urlopen
+        vr.urllib.request.urlopen = lambda req, timeout: (seen.append(req.full_url), Answer())[1]
+        try:
+            self.saved[0]((40.7, -74.0), (40.8, -73.9), 90, 50, (), via=(40.75, -73.95))
+            self.saved[0]((40.7, -74.0), (40.8, -73.9), 90, 50, ())
+        finally:
+            vr.urllib.request.urlopen = saved
+        self.assertIn("-74.000000,40.700000;-73.950000,40.750000;-73.900000,40.800000?", seen[0])
+        self.assertIn("alternatives=false", seen[0])
+        self.assertIn("bearings=90%2C45%3B%3B", seen[0])
+        self.assertIn("alternatives=true", seen[1])
+        self.assertIn("bearings=90%2C45%3B&", seen[1])
 
     def get_path(self, path):
         req = urllib.request.Request(f"http://127.0.0.1:{self.server.server_port}{path}",
@@ -250,7 +282,7 @@ class Proxy(unittest.TestCase):
             sent = set(self.calls[-1])
             missing = next(p for p in pts80 if p not in sent)
             return mapbox([(missing[0], missing[1] - 0.001), (missing[0], missing[1] + 0.001)])
-        def fake(a_, b_, bearing=None, clear=None, points=()):
+        def fake(a_, b_, bearing=None, clear=None, points=(), via=None):
             self.calls.append(list(points))
             first["calls"] += 1
             return answer() if first["calls"] == 1 else mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])

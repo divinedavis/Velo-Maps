@@ -225,10 +225,13 @@ struct GlassClusterCard: View {
     }
 }
 
-// MARK: 4 — Hero: giant ETA, next stop, red glass end button. Swipe up for navigation settings.
+// MARK: 4 — Hero: giant ETA, next stop, red glass end button. Swipe up for Add Stop, Share ETA,
+// Report an Incident and Voice Controls (TripActions).
 
 struct GlassHeroCard: View {
     @ObservedObject var trip: Trip
+    var onAddStop: () -> Void = {}
+    var onReport: () -> Void = {}
     @Environment(\.colorScheme) private var scheme
     /// Finger travel since the drag began (negative = up), and whether one is under way.
     @State private var dragY: CGFloat = 0
@@ -260,7 +263,7 @@ struct GlassHeroCard: View {
                     .contentShape(Rectangle())
                     .frame(maxWidth: .infinity)
                     .padding(.top, -24).padding(.bottom, -14)
-                    .accessibilityLabel(expanded ? "Hide navigation settings" : "Show navigation settings")
+                    .accessibilityLabel(expanded ? "Hide trip options" : "Show trip options")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("card-grabber")
                     .onTapGesture { toggle() }
@@ -306,7 +309,7 @@ struct GlassHeroCard: View {
             // (the height is kept after that) and revealed under the finger,
             // clipped to `shown`; only interactive once open.
             if panelInTree {
-                NavSettings(trip: trip)
+                TripActions(trip: trip, onAddStop: onAddStop, onReport: onReport)
                     .padding(.top, 14)
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panel = $0 }
@@ -359,98 +362,6 @@ struct GlassHeroCard: View {
         } completion: {
             settling = false
         }
-    }
-}
-
-/// Revealed by swiping the card up. Stored locally for the preview; not yet wired to the map.
-private struct NavSettings: View {
-    @ObservedObject var trip: Trip
-    @AppStorage(SettingKey.voice) private var voice = true
-    @AppStorage(SettingKey.stopAlert) private var stopAlert = "1 stop before"
-    @AppStorage(SettingKey.appearance) private var appearance = "Auto"
-    @AppStorage(SettingKey.buildings) private var buildings = true
-    @AppStorage(SettingKey.potholes) private var potholes = true
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Navigation settings")
-                .scaledFont(13, .semibold)
-                .foregroundStyle(Color.primary.opacity(0.7))
-                .textCase(.uppercase)
-                .padding(.top, 4)
-                .accessibilityIdentifier("nav-settings")
-            VStack(spacing: 0) {
-                row("map.fill", "Demo ride") {
-                    Picker("Demo ride", selection: Binding(
-                        get: { trip.route.kind == .drive ? "Drive" : "Bus" },
-                        set: { trip.useRoute($0 == "Drive" ? .hhDrive : .m10) })) {
-                        ForEach(["Bus", "Drive"], id: \.self) { Text($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 140)
-                    .accessibilityIdentifier("demo-ride")
-                }
-                Divider().padding(.leading, 44)
-                row("speaker.wave.2.fill", "Voice guidance") { Toggle("Voice guidance", isOn: $voice).labelsHidden().accessibilityIdentifier("setting-voice") }
-                Divider().padding(.leading, 44)
-                row("bell.badge.fill", "Stop alert") {
-                    Menu {
-                        ForEach(["Off", "At my stop", "1 stop before", "2 stops before"], id: \.self) { o in
-                            Button(o) { stopAlert = o }
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(stopAlert)
-                            Image(systemName: "chevron.up.chevron.down").scaledFont(11, .semibold)
-                        }
-                        .scaledFont(15, .medium)
-                        .foregroundStyle(Color.primary.opacity(0.75))
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                    }
-                }
-                Divider().padding(.leading, 44)
-                row("circle.lefthalf.filled", "Map appearance") {
-                    Picker("Map appearance", selection: $appearance) {
-                        ForEach(["Auto", "Day", "Night"], id: \.self) { Text($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 168)
-                }
-                Divider().padding(.leading, 44)
-                row("building.2.fill", "3D buildings") { Toggle("3D buildings", isOn: $buildings).labelsHidden().accessibilityIdentifier("setting-buildings") }
-                Divider().padding(.leading, 44)
-                row("exclamationmark.triangle.fill", "Show reported potholes") { Toggle("Show reported potholes", isOn: $potholes).labelsHidden().accessibilityIdentifier("setting-potholes") }
-            }
-            .padding(.horizontal, 12)
-            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            // The iPhone share sheet with the route, minutes left and arrival time.
-            ShareLink(item: trip.shareText) {
-                Label("Share trip progress", systemImage: "square.and.arrow.up")
-                    .scaledFont(15, .semibold)
-                    .foregroundStyle(Color.tripRed(.light))
-                    .frame(maxWidth: .infinity, minHeight: 46)
-                    .background(Color.secondary.opacity(0.08), in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("share-trip")
-        }
-        .tint(Color.tripRed(.light))
-    }
-
-    private func row<Accessory: View>(_ icon: String, _ title: String, @ViewBuilder accessory: () -> Accessory) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .scaledFont(15, .semibold)
-                .foregroundStyle(.secondary)
-                .frame(width: 22)
-                .accessibilityHidden(true)   // decorative; the row's text says it
-            Text(title).scaledFont(15, .medium)
-            Spacer(minLength: 8)
-            accessory()
-        }
-        .frame(minHeight: 46)
     }
 }
 

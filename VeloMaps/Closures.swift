@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import UIKit
 
 /// A street closure from New York City's permitted-events list (parades, street fairs, block
 /// parties, film shoots that close a street), as our routing server sends it with a route
@@ -47,7 +48,35 @@ struct VeloClosure: Decodable {
     }
 }
 
+/// The server's list of every closure on now (GET /route/closures).
+struct VeloClosureList: Decodable {
+    let velo_closures: [VeloClosure]
+}
+
 enum ClosureCheck {
+    /// Closed streets are yellow lines wherever the map draws them (owner, 11/28: "Make them
+    /// yellow lines"), on a darker edge so the yellow still reads on the light map.
+    static let yellow = UIColor(red: 1, green: 0.80, blue: 0, alpha: 1)
+    static let edge = UIColor(red: 0.42, green: 0.30, blue: 0, alpha: 0.85)
+
+    /// Close enough to New York City for its closures to matter (the list is NYC only).
+    static func nearNYC(_ c: CLLocationCoordinate2D) -> Bool {
+        CLLocation(latitude: c.latitude, longitude: c.longitude)
+            .distance(from: CLLocation(latitude: 40.7128, longitude: -74.0060)) < 60_000
+    }
+
+    /// `base` plus the closures in `extra` it doesn't have already (none drawn twice).
+    static func merged(_ base: [CityClosure], _ extra: [CityClosure]) -> [CityClosure] {
+        base + extra.filter { !base.contains($0) }
+    }
+
+    /// `-demoClosures YES` (previews): a closed street fair two blocks north of `c`.
+    static func demo(near c: CLLocationCoordinate2D) -> [CityClosure] {
+        let a = c.offset(by: 250, bearing: 0)
+        let w = a.offset(by: 130, bearing: 270), e = a.offset(by: 130, bearing: 90)
+        return [CityClosure(name: "Street fair", until: "", lines: [[w, e], [e, e.offset(by: 180, bearing: 0)]])]
+    }
+
     /// A closed block's middle within this many metres of the route = the route uses it.
     static let onRoute: CLLocationDistance = 15
     /// Only closures at least this far ahead count (the one being driven out of doesn't).

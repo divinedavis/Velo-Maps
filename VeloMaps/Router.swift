@@ -22,20 +22,25 @@ enum Router {
     static let osrmBase = "https://router.project-osrm.org"
     static let trafficBase = URL(string: "https://velomaps.104.236.120.144.sslip.io/route")!
 
-    /// The fastest route (what Start and reroutes use).
+    /// The fastest route (what Start and reroutes use). `via`: a stop on the way (Add Stop).
     static func drive(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
-                      moving: Moving? = nil, avoid: [CLLocationCoordinate2D] = []) async throws -> Route {
-        guard let best = try await routes(from: from, to: to, name: name, moving: moving, avoid: avoid).first else { throw Failure(message: "No route found") }
+                      moving: Moving? = nil, avoid: [CLLocationCoordinate2D] = [],
+                      via: CLLocationCoordinate2D? = nil) async throws -> Route {
+        guard let best = try await routes(from: from, to: to, name: name, moving: moving, avoid: avoid, via: via).first else { throw Failure(message: "No route found") }
         return best
     }
 
     /// The best route and up to 2 alternatives, fastest first. `avoid`: spots the rider
     /// reported closed (only the live-traffic source can avoid them; the server also avoids
     /// New York City's own street closures, see CityClosure).
+    /// With a stop (`via`), Apple's directions can't help (no stops on the way): the stop
+    /// can't be added then, rather than a route that skips it.
     static func routes(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
-                       moving: Moving? = nil, avoid: [CLLocationCoordinate2D] = []) async throws -> [Route] {
-        if trafficEnabled, let r = try? await traffic(from: from, to: to, name: name, moving: moving, avoid: avoid), !r.isEmpty { return r }
-        if let r = try? await osrm(from: from, to: to, name: name), !r.isEmpty { return r }
+                       moving: Moving? = nil, avoid: [CLLocationCoordinate2D] = [],
+                       via: CLLocationCoordinate2D? = nil) async throws -> [Route] {
+        if trafficEnabled, let r = try? await traffic(from: from, to: to, name: name, moving: moving, avoid: avoid, via: via), !r.isEmpty { return r }
+        if let r = try? await osrm(from: from, to: to, name: name, via: via), !r.isEmpty { return r }
+        guard via == nil else { throw Failure(message: "Couldn't add the stop") }
         return try await apple(from: from, to: to, name: name)
     }
 
@@ -68,10 +73,13 @@ enum Router {
     static let maxAvoid = 5
 
     static func trafficURL(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, moving: Moving?,
-                           avoid: [CLLocationCoordinate2D] = []) -> URL {
+                           avoid: [CLLocationCoordinate2D] = [], via: CLLocationCoordinate2D? = nil) -> URL {
         var c = URLComponents(url: trafficBase, resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "from", value: String(format: "%.6f,%.6f", from.latitude, from.longitude)),
                         URLQueryItem(name: "to", value: String(format: "%.6f,%.6f", to.latitude, to.longitude))]
+        if let via {
+            c.queryItems!.append(URLQueryItem(name: "via", value: String(format: "%.6f,%.6f", via.latitude, via.longitude)))
+        }
         if let moving {
             c.queryItems! += [URLQueryItem(name: "bearing", value: "\(moving.bearing)"),
                               URLQueryItem(name: "clear", value: "\(moving.clear)")]
@@ -83,10 +91,26 @@ enum Router {
         return c.url!
     }
 
+    /// Every New York City street closure on now, for the map before a trip (no Mapbox call).
+    static let closuresURL = URL(string: "https://velomaps.104.236.120.144.sslip.io/route/closures")!
+
+    static func cityClosures(timeout: TimeInterval = 8) async throws -> [CityClosure] {
+        var req = URLRequest(url: closuresURL)
+        req.timeoutInterval = timeout
+        req.setValue(AppSecrets.voiceToken, forHTTPHeaderField: "X-Velo-App")
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw Failure(message: "Street closures unavailable") }
+        return try parseClosures(data)
+    }
+
+    static func parseClosures(_ data: Data) throws -> [CityClosure] {
+        try JSONDecoder().decode(VeloClosureList.self, from: data).velo_closures.map(\.closure).filter { !$0.lines.isEmpty }
+    }
+
     static func traffic(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
                         moving: Moving? = nil, avoid: [CLLocationCoordinate2D] = [],
-                        timeout: TimeInterval = 8) async throws -> [Route] {
-        var req = URLRequest(url: trafficURL(from: from, to: to, moving: moving, avoid: avoid))
+                        via: CLLocationCoordinate2D? = nil, timeout: TimeInterval = 8) async throws -> [Route] {
+        var req = URLRequest(url: trafficURL(from: from, to: to, moving: moving, avoid: avoid, via: via))
         req.timeoutInterval = timeout
         req.setValue(AppSecrets.voiceToken, forHTTPHeaderField: "X-Velo-App")
         let (data, resp) = try await URLSession.shared.data(for: req)
@@ -96,9 +120,12 @@ enum Router {
 
     // MARK: OSRM
 
-    static func osrm(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String) async throws -> [Route] {
-        let coords = String(format: "%.6f,%.6f;%.6f,%.6f", from.longitude, from.latitude, to.longitude, to.latitude)
-        var req = URLRequest(url: URL(string: "\(osrmBase)/route/v1/driving/\(coords)?alternatives=2&overview=full&geometries=geojson&steps=true")!)
+    static func osrm(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
+                     via: CLLocationCoordinate2D? = nil) async throws -> [Route] {
+        let coords = ([from] + (via.map { [$0] } ?? []) + [to])
+            .map { String(format: "%.6f,%.6f", $0.longitude, $0.latitude) }.joined(separator: ";")
+        let alternatives = via == nil ? "2" : "false"
+        var req = URLRequest(url: URL(string: "\(osrmBase)/route/v1/driving/\(coords)?alternatives=\(alternatives)&overview=full&geometries=geojson&steps=true")!)
         req.setValue("VeloMaps/1.0 (iOS navigation prototype)", forHTTPHeaderField: "User-Agent")
         req.timeoutInterval = 15
         let (data, resp) = try await URLSession.shared.data(for: req)

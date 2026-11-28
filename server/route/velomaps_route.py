@@ -3,7 +3,7 @@
 driving-traffic profile (owner, 11/9: route with traffic, ask for 2 alternatives per route,
 keep checking for a faster route while driving). The Mapbox token never leaves this server.
 
-GET /route?from=<lat>,<lon>&to=<lat>,<lon>[&bearing=<0-359>&clear=<1-200>][&avoid=<lat>,<lon>;…]
+GET /route?from=<lat>,<lon>&to=<lat>,<lon>[&via=<lat>,<lon>][&bearing=<0-359>&clear=<1-200>][&avoid=<lat>,<lon>;…]
     header X-Velo-App: <APP_TOKEN>
     → Mapbox Directions JSON (OSRM-style: routes[], legs[].steps[] with lanes, exits and
       sign destinations), plus "velo_closures" when NYC street closures were avoided.
@@ -19,6 +19,8 @@ GET /route?from=<lat>,<lon>&to=<lat>,<lon>[&bearing=<0-359>&clear=<1-200>][&avoi
     passes a closed block is dropped when another one doesn't. If Mapbox finds no route with
     the closures, asked again without them (the trip may start or end inside one).
     "velo_closures": [{"name", "until", "lines": [[[lat, lon], …]]}] — what the app draws.
+    via (owner, 11/28: Add Stop, like Apple Maps): one stop on the way; the route has two legs
+    (Mapbox gives no alternatives for more than two waypoints, so none are asked for).
 
 GET /route/closures   header X-Velo-App: <APP_TOKEN>
     → {"velo_closures": [...]}: every NYC street closure on now, same shape, so the app can
@@ -84,13 +86,14 @@ def avoid_points(value):
     return [p for p in pts if p]
 
 
-def directions(a, b, bearing=None, clear=None, points=()):
-    coords = f"{a[1]:.6f},{a[0]:.6f};{b[1]:.6f},{b[0]:.6f}"
+def directions(a, b, bearing=None, clear=None, points=(), via=None):
+    stops = [a] + ([via] if via else []) + [b]
+    coords = ";".join(f"{p[1]:.6f},{p[0]:.6f}" for p in stops)
     exclude = "ferry,unpaved" + "".join(f",point({p[1]:.6f} {p[0]:.6f})" for p in points)
-    q = {"alternatives": "true", "geometries": "geojson", "overview": "full", "steps": "true",
-         "exclude": exclude, "access_token": MAPBOX}
+    q = {"alternatives": "false" if via else "true", "geometries": "geojson", "overview": "full",
+         "steps": "true", "exclude": exclude, "access_token": MAPBOX}
     if bearing is not None:
-        q["bearings"] = f"{bearing},45;"                # the start only; the destination is free
+        q["bearings"] = f"{bearing},45" + ";" * (len(stops) - 1)    # the start only
         q["avoid_maneuver_radius"] = str(clear or 50)
     req = urllib.request.Request(f"https://api.mapbox.com/directions/v5/mapbox/driving-traffic/{coords}?{urlencode(q, quote_via=quote)}",
                                  headers={"User-Agent": "velomaps-route/1.0"})
@@ -162,7 +165,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, json.dumps(body, separators=(",", ":")).encode(), "application/json")
         q = parse_qs(url.query)
         a, b = parse((q.get("from") or [""])[0]), parse((q.get("to") or [""])[0])
-        if not a or not b:
+        via = parse((q.get("via") or [""])[0]) if q.get("via") else None
+        if not a or not b or (q.get("via") and not via):
             return self.send(400)
         if not MAPBOX:
             return self.send(503, b"traffic routing not configured")
@@ -170,6 +174,7 @@ class Handler(BaseHTTPRequestHandler):
         clear = whole((q.get("clear") or [""])[0], 1, 200)
         reported = avoid_points((q.get("avoid") or [""])[0])
         # Every closed block near the trip, nearest the straight line first; Mapbox takes 50.
+        # (The stop is left out of the corridor: a street fair at the stop is the rider's call.)
         nearby, touched = closures.pick(FEED.now_active(), a, b, extra=reported, limit=10_000)
         points, unsent = nearby[:closures.MAX_POINTS], nearby[closures.MAX_POINTS:]
         # With a heading first; if Mapbox has no road that way (GPS course off, parking lot),
@@ -183,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
             if not spend():
                 return self.send(429, b"daily routing budget reached")
             try:
-                body = directions(a, b, heading, clear, pts)
+                body = directions(a, b, heading, clear, pts, via)
             except urllib.error.HTTPError as e:
                 print(f"mapbox error: HTTP {e.code}", flush=True)       # never the URL (token)
                 if e.code == 422 and heading is not None:

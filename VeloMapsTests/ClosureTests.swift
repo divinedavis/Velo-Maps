@@ -105,6 +105,30 @@ struct ClosureTests {
         #expect(said.last == "Road closed ahead. Rerouting", "the long event name is shown, not spoken")
     }
 
+    @Test func theMapsClosureListParsesAndDropsEmptyBlocks() throws {
+        let json = #"{"velo_closures":[{"name":"Little North Pole","until":"2026-11-28T20:00","lines":[[[40.75,-73.99],[40.751,-73.99]]]},"# +
+                   #"{"name":"Broken","until":"","lines":[[[40.7,-73.9]]]}]}"#
+        let list = try Router.parseClosures(Data(json.utf8))
+        #expect(list.map(\.name) == ["Little North Pole"], "a closure with no drawable block is left off")
+        #expect(list[0].untilText == "until 8 PM")
+        #expect(throws: (any Error).self) { try Router.parseClosures(Data("{}".utf8)) }
+    }
+
+    @Test func closuresAreFetchedOnlyNearNewYorkAndNeverDrawnTwice() {
+        #expect(ClosureCheck.nearNYC(CLLocationCoordinate2D(latitude: 40.758, longitude: -73.9855)), "Times Square")
+        #expect(ClosureCheck.nearNYC(CLLocationCoordinate2D(latitude: 40.7787, longitude: -74.0201)), "Port Imperial, NJ")
+        #expect(!ClosureCheck.nearNYC(CLLocationCoordinate2D(latitude: 39.9526, longitude: -75.1652)), "Philadelphia")
+        let here = CLLocationCoordinate2D(latitude: 40.76, longitude: -73.98)
+        let city = ClosureCheck.demo(near: here)
+        #expect(city.count == 1 && city[0].lines.count == 2)
+        let mid = ClosureCheck.middle(of: city[0].lines[0])
+        #expect(abs(CLLocation(latitude: mid.latitude, longitude: mid.longitude)
+            .distance(from: CLLocation(latitude: here.latitude, longitude: here.longitude)) - 250) < 2)
+        let other = CityClosure(name: "Parade", until: "", lines: [[here, here.offset(by: 50, bearing: 0)]])
+        #expect(ClosureCheck.merged(city, city + [other]) == city + [other])
+        #expect(ClosureCheck.merged([], city) == city)
+    }
+
     @Test func demoTripReportsDontDetour() {
         let trip = Trip(defaults: UserDefaults(suiteName: "closure-demo-\(UUID())")!)
         trip.report(.closure)

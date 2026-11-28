@@ -14,6 +14,28 @@ final class AppModel: ObservableObject {
     private var lastFasterCheck = Date()
     private var checkingFaster = false
     private var fasterSwitches = 0
+    /// New York City street closures on now, drawn as yellow lines on the map before a trip
+    /// (owner, 11/28). From our server every 15 minutes while the phone is near the city.
+    @Published var cityClosures: [CityClosure] = []
+    private var closuresFetched = Date.distantPast
+    private var fetchingClosures = false
+    static let closuresEvery: TimeInterval = 15 * 60
+
+    func refreshClosures(near c: CLLocationCoordinate2D?) async {
+        guard let c, !fetchingClosures, Date().timeIntervalSince(closuresFetched) >= Self.closuresEvery else { return }
+        if UserDefaults.standard.bool(forKey: "demoClosures") {
+            cityClosures = ClosureCheck.demo(near: c)
+            closuresFetched = Date()
+            return
+        }
+        guard Router.trafficEnabled, ClosureCheck.nearNYC(c) else { return }
+        fetchingClosures = true
+        defer { fetchingClosures = false }
+        if let list = try? await Router.cityClosures() {      // on failure, again next minute
+            cityClosures = list
+            closuresFetched = Date()
+        }
+    }
 
     init() {
         isDemo = UserDefaults.standard.string(forKey: "demo") != nil
@@ -68,7 +90,7 @@ final class AppModel: ObservableObject {
             defer { checkingFaster = false }
             guard let candidates = try? await Router.traffic(from: fix.coordinate, to: dest, name: name,
                                                              moving: Router.Moving(fix), avoid: trip.avoid,
-                                                             timeout: FasterRoute.timeout),
+                                                             via: trip.stop?.coordinate, timeout: FasterRoute.timeout),
                   self.trip === trip, !trip.offRoute, clearOfManeuver(trip), let best = candidates.first
             else { return }
             trip.updateClosures(best.closures)
@@ -84,6 +106,27 @@ final class AppModel: ObservableObject {
             fasterSwitches += 1
             trip.switchToFaster(route, saves: saves)
             loadLimits(for: trip)
+        }
+    }
+
+    /// Add Stop (owner, 11/28, like Apple Maps): a route from here via `stop` to the
+    /// destination. nil when done, else what went wrong (shown in the Add Stop sheet).
+    func addStop(_ stop: TripStop) async -> String? {
+        guard let trip else { return "No trip under way" }
+        guard trip.live else { return "Stops can be added on a real drive" }
+        guard let fix = location.fix else { return "Waiting for your location…" }
+        let dest = trip.route.stops[trip.route.stops.count - 1].coordinate
+        do {
+            let r = try await Router.drive(from: fix.coordinate, to: dest, name: trip.route.destination,
+                                           moving: Router.Moving(fix), avoid: trip.avoid, via: stop.coordinate)
+            guard self.trip === trip else { return nil }
+            lastReroute = Date()
+            lastFasterCheck = Date()
+            trip.addStop(stop, route: r)
+            loadLimits(for: trip)
+            return nil
+        } catch {
+            return "Couldn't add the stop: \(error.localizedDescription)"
         }
     }
 
@@ -130,7 +173,8 @@ final class AppModel: ObservableObject {
         let name = trip.route.destination
         Task {
             defer { rerouting = false }
-            let r = try? await Router.drive(from: fix.coordinate, to: dest, name: name, moving: Router.Moving(fix), avoid: trip.avoid)
+            let r = try? await Router.drive(from: fix.coordinate, to: dest, name: name, moving: Router.Moving(fix),
+                                            avoid: trip.avoid, via: trip.stop?.coordinate)
             guard self.trip === trip else { return }
             // A fallback router (no traffic server) can't avoid the reported spot: don't claim a
             // detour that drives straight back into it.
@@ -200,12 +244,12 @@ struct HomeView: View {
                             .overlay(Circle().stroke(.white, lineWidth: 3)).shadow(radius: 3)
                     }
                 }
+                // Every NYC street closure on now, and the ones the route goes around: yellow.
+                ForEach(Array(shownClosures.flatMap(\.lines).enumerated()), id: \.offset) { _, line in
+                    MapPolyline(coordinates: line).stroke(Color(uiColor: ClosureCheck.edge), lineWidth: 8)
+                    MapPolyline(coordinates: line).stroke(Color(uiColor: ClosureCheck.yellow), lineWidth: 5)
+                }
                 if let preview {
-                    // City street closures the route goes around: dark red with white dashes.
-                    ForEach(Array(preview.closures.flatMap(\.lines).enumerated()), id: \.offset) { _, line in
-                        MapPolyline(coordinates: line).stroke(Color(red: 0.45, green: 0.05, blue: 0.09), lineWidth: 8)
-                        MapPolyline(coordinates: line).stroke(.white, style: StrokeStyle(lineWidth: 2.5, dash: [5, 5]))
-                    }
                     MapPolyline(coordinates: preview.points).stroke(Color.tripRed(.light), lineWidth: 7)
                     Marker(preview.destination, coordinate: preview.points[preview.points.count - 1]).tint(Color.tripRed(.light))
                 } else if category != nil {
@@ -222,6 +266,9 @@ struct HomeView: View {
             .mapStyle(mapStyle)
             .mapControls { MapCompass(); MapScaleView() }
             .ignoresSafeArea()
+            // Full screen; safeAreaInsets here are the ones it ignores (the status bar on top).
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { mapSize = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
 
             mapButtons.padding(.trailing, 12).padding(.top, 6)
         }
@@ -235,7 +282,7 @@ struct HomeView: View {
                 .sheet(isPresented: $showModes) {
                     MapModesSheet(mode: $mapMode, traffic: $traffic)
                         .dynamicTypeSize(...maxTextSize)
-                        .presentationDetents([.height(330)])
+                        .presentationDetents([.height(560), .large])
                 }
                 .sheet(isPresented: $showRecents) {
                     RecentsListView(places: places) { r in Task { await route(to: r) } }
@@ -246,17 +293,59 @@ struct HomeView: View {
         .onAppear { location.start() }
         .onChange(of: location.fix, initial: true) { _, fix in
             guard let fix else { return }
+            Task { await model.refreshClosures(near: fix.coordinate) }
             // Search near the rider (a same-named place 2,900 mi away was picked on 11/8).
             search.region = MKCoordinateRegion(center: fix.coordinate, latitudinalMeters: 40_000, longitudinalMeters: 40_000)
             guard preview == nil, !moved else { return }
             moved = true
             recenter(fix.coordinate)
+            // -previewTo "lat,lon,Name" (screenshots, QA): open the route preview there.
+            if let s = UserDefaults.standard.string(forKey: "previewTo") {
+                let p = s.split(separator: ",", maxSplits: 2).map(String.init)
+                if p.count == 3, let lat = Double(p[0]), let lon = Double(p[1]) {
+                    Task { await route(to: SavedPlace(kind: .recent, name: p[2], subtitle: "",
+                                                      coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))) }
+                }
+            }
         }
         .onChange(of: query) { _, q in search.query = q }
+        // Sheet moved between heights: keep the whole route in what's left of the map.
+        .onChange(of: detent) { _, d in
+            if let preview, d != .large { frame(preview.points, detent: d) }
+        }
         .onChange(of: searching) { _, on in if on { withAnimation { detent = .large } } }
         .task(id: etaKey) { await loadETAs() }
+        .task {
+            while !Task.isCancelled {         // refetches only every 15 min (AppModel)
+                await model.refreshClosures(near: location.fix?.coordinate)
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
     }
     @State private var moved = false
+    /// The map's size on screen and its top safe-area inset (status bar), for framing.
+    @State private var mapSize: CGSize = .zero
+    @State private var topInset: CGFloat = 0
+
+    /// Height of the sheet at `detent` on this screen.
+    private func sheetHeight(_ d: PresentationDetent) -> CGFloat {
+        d == Self.peek ? 96 : d == Self.half ? mapSize.height * 0.45 : mapSize.height
+    }
+
+    /// Fit `points` into the map left showing above the sheet and below the status bar, clear
+    /// of the map buttons, with Apple Maps' gentle camera move (owner, 11/28: "never being cut
+    /// off by the sheet").
+    private func frame(_ points: [CLLocationCoordinate2D], detent d: PresentationDetent) {
+        guard mapSize.width > 0, let rect = MapFraming.rect(
+            fitting: points, in: mapSize,
+            visible: UIEdgeInsets(top: topInset + 24, left: 28, bottom: sheetHeight(d) + 28, right: 72))
+        else { return }
+        withAnimation(.easeInOut(duration: 0.8)) { camera = .rect(rect) }
+    }
+
+    private var shownClosures: [CityClosure] {
+        ClosureCheck.merged(model.cityClosures, preview?.closures ?? [])
+    }
 
     // MARK: Map buttons
 
@@ -565,10 +654,7 @@ struct HomeView: View {
         guard category == c else { return }
         categoryResults = found
         if !found.isEmpty {
-            let pts = found.map(\.coordinate) + [here.coordinate]
-            withAnimation {
-                camera = .rect(MKPolyline(coordinates: pts, count: pts.count).boundingMapRect.insetBy(dx: -500, dy: -1800))
-            }
+            frame(found.map(\.coordinate) + [here.coordinate], detent: Self.half)
         }
     }
 
@@ -646,9 +732,8 @@ struct HomeView: View {
             withAnimation {
                 preview = route
                 detent = Self.half
-                camera = .rect(MKPolyline(coordinates: route.points, count: route.points.count).boundingMapRect
-                    .insetBy(dx: -800, dy: -2400))
             }
+            frame(route.points, detent: Self.half)
         } catch {
             self.error = "Couldn't get a route: \(error.localizedDescription)"
         }
@@ -695,12 +780,13 @@ struct SearchField: View {
     @Binding var query: String
     @Binding var focused: Bool
     let routing: Bool
+    var prompt = "Where to?"
     @FocusState private var field: Bool
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").scaledFont(17, .semibold).foregroundStyle(Color.primary.opacity(0.7))
-            TextField("Where to?", text: $query)
+            TextField(prompt, text: $query)
                 .scaledFont(17, .medium)
                 .focused($field)
                 .submitLabel(.search)
@@ -716,13 +802,25 @@ struct SearchField: View {
     }
 }
 
-/// Map Modes: Explore, Driving (traffic always on), Satellite, and a Traffic switch.
+/// Map Modes: Explore, Driving (traffic always on), Satellite, and a Traffic switch; then the
+/// settings for the map while driving (moved here from the driving card, 11/28, when it took
+/// Apple Maps' four buttons).
 struct MapModesSheet: View {
     @Binding var mode: String
     @Binding var traffic: Bool
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(SettingKey.appearance) private var appearance = "Auto"
+    @AppStorage(SettingKey.buildings) private var buildings = true
+    @AppStorage(SettingKey.potholes) private var potholes = true
 
     var body: some View {
+        ScrollView {
+            content
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text("Map Modes").scaledFont(22, .bold).accessibilityAddTraits(.isHeader)
@@ -759,7 +857,25 @@ struct MapModesSheet: View {
                 .tint(Color.tripRed(.light))
                 .disabled(mode == MapMode.driving.rawValue)
                 .accessibilityIdentifier("traffic-toggle")
-            Spacer(minLength: 0)
+            Text("While driving").scaledFont(15, .semibold).foregroundStyle(Color.primary.opacity(0.7))
+                .textCase(.uppercase).accessibilityAddTraits(.isHeader)
+                .padding(.top, 4)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Map appearance").scaledFont(17, .semibold)
+                Picker("Map appearance", selection: $appearance) {
+                    ForEach(["Auto", "Day", "Night"], id: \.self) { Text($0) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("setting-appearance")
+            }
+            Toggle("3D buildings", isOn: $buildings)
+                .scaledFont(17, .semibold)
+                .tint(Color.tripRed(.light))
+                .accessibilityIdentifier("setting-buildings")
+            Toggle("Show reported potholes", isOn: $potholes)
+                .scaledFont(17, .semibold)
+                .tint(Color.tripRed(.light))
+                .accessibilityIdentifier("setting-potholes")
         }
         .padding(22)
     }
@@ -786,4 +902,21 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
     }
 
     nonisolated func completer(_ c: MKLocalSearchCompleter, didFailWithError error: Error) {}
+}
+
+/// Fitting points into part of the map (the part not under the sheet).
+enum MapFraming {
+    /// A map rect with the map view's own shape that, shown full-screen in a view of `size`,
+    /// puts every point inside the view minus `visible` insets (at least 300 m across).
+    static func rect(fitting points: [CLLocationCoordinate2D], in size: CGSize, visible: UIEdgeInsets) -> MKMapRect? {
+        guard !points.isEmpty, size.width > 0, size.height > 0 else { return nil }
+        let box = MKPolyline(coordinates: points, count: points.count).boundingMapRect
+        let w = size.width - visible.left - visible.right, h = size.height - visible.top - visible.bottom
+        guard w > 40, h > 40 else { return nil }
+        let minSide = 300 * MKMapPointsPerMeterAtLatitude(points[0].latitude)
+        let scale = max(box.width / w, box.height / h, minSide / min(w, h))   // map points per screen point
+        let cx = visible.left + w / 2, cy = visible.top + h / 2                  // where the box's middle goes
+        return MKMapRect(x: box.midX - cx * scale, y: box.midY - cy * scale,
+                         width: size.width * scale, height: size.height * scale)
+    }
 }

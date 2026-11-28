@@ -37,20 +37,23 @@ final class RideScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start walking"].exists)
     }
 
-    /// Swiping the ride card up reveals navigation settings.
-    func testSwipeUpCardShowsNavigationSettings() {
+    /// Swiping the ride card up shows Apple Maps' four large buttons (owner, 11/28).
+    func testSwipeUpCardShowsTheFourTripButtons() {
         let app = XCUIApplication()
         app.launchArguments += ["-demo", "bus", "-paused", "YES"]
         app.launch()
 
         let next = app.staticTexts["next-stop"]
         XCTAssertTrue(next.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["nav-settings"].exists)
+        XCTAssertFalse(app.buttons["add-stop"].exists)
         // A finger-speed drag up from the card (XCUITest's swipeUp is a very fast flick).
         let start = next.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)))
-        XCTAssertTrue(app.staticTexts["nav-settings"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Voice guidance"].exists)
+        XCTAssertTrue(app.buttons["add-stop"].waitForExistence(timeout: 3))
+        for id in ["share-trip", "report-incident", "voice-controls"] {
+            XCTAssertTrue(app.descendants(matching: .any)[id].exists, "\(id) missing")
+        }
+        XCTAssertFalse(app.switches["setting-potholes"].exists, "the map settings moved to Map Modes")
     }
 
     /// The card follows the thumb and settles by where it is let go: a short, slow drag
@@ -66,18 +69,18 @@ final class RideScreenUITests: XCTestCase {
         // Slow, and held at the end so there is no momentum to carry it open.
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -50)),
                     withVelocity: .slow, thenHoldForDuration: 0.4)
-        XCTAssertFalse(app.staticTexts["nav-settings"].waitForExistence(timeout: 1.5),
+        XCTAssertFalse(app.buttons["add-stop"].waitForExistence(timeout: 1.5),
                        "a short drag let go before halfway should fall back shut")
 
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -240)),
                     withVelocity: .slow, thenHoldForDuration: 0.4)
-        XCTAssertTrue(app.staticTexts["nav-settings"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["add-stop"].waitForExistence(timeout: 3))
 
         let top = app.staticTexts["next-stop"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 260)),
                   withVelocity: .slow, thenHoldForDuration: 0.4)
         let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: app.staticTexts["nav-settings"])
+        expectation(for: gone, evaluatedWith: app.buttons["add-stop"])
         waitForExpectations(timeout: 3)
     }
 
@@ -201,23 +204,33 @@ final class RideScreenUITests: XCTestCase {
         }
     }
 
-    /// Turning off "Show reported potholes" removes the Pothole-ahead alert.
-    func testShowReportedPotholesToggleWorks() {
+    /// "Show reported potholes" off (now set in Map Modes) removes the Pothole-ahead alert.
+    func testShowReportedPotholesSettingWorks() {
         let app = XCUIApplication()
-        app.launchArguments += ["-demo", "bus", "-paused", "YES", "-progress", "0.25", "-resetSettings", "YES"]
+        app.launchArguments += ["-demo", "bus", "-paused", "YES", "-progress", "0.25", "-showPotholes", "NO"]
         app.launch()
-        let ahead = app.descendants(matching: .any)["pothole-ahead"]
-        XCTAssertTrue(ahead.waitForExistence(timeout: 10))
-        let grabber = app.descendants(matching: .any)["card-grabber"]
-        grabber.tap()
-        let toggle = app.switches["setting-potholes"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 3))
-        toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
-        grabber.tap()
-        XCTAssertFalse(ahead.waitForExistence(timeout: 2), "alert should be gone with the setting off")
-        app.terminate()
-        // Leave the simulator on default settings for other tests.
-        let reset = XCUIApplication(); reset.launchArguments += ["-demo", "bus", "-paused", "YES", "-resetSettings", "YES"]; reset.launch(); reset.terminate()
+        XCTAssertTrue(app.staticTexts["next-stop"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.descendants(matching: .any)["pothole-ahead"].waitForExistence(timeout: 2),
+                       "alert should be gone with the setting off")
+    }
+
+    /// Add Stop opens a search for a stop; in the scripted demo it says stops need a real drive.
+    /// Report an Incident shuts the card and opens the report menu.
+    func testAddStopAndReportFromTheCard() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo", "drive", "-paused", "YES", "-expanded", "YES"]
+        app.launch()
+        let add = app.buttons["add-stop"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let field = app.textFields["where-to"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.placeholderValue, "Search for a stop")
+        app.buttons["close-add-stop"].tap()
+        XCTAssertTrue(app.buttons["report-incident"].waitForExistence(timeout: 5))
+        app.buttons["report-incident"].tap()
+        XCTAssertTrue(app.buttons["report-Police"].waitForExistence(timeout: 5), "the report menu should open")
+        XCTAssertFalse(app.buttons["add-stop"].exists, "the card shuts first")
     }
 
     /// The walking screen's End returns to the ride.

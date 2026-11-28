@@ -77,6 +77,10 @@ final class HomeUITests: XCTestCase {
         satellite.tap()
         XCTAssertTrue(satellite.isSelected)
         XCTAssertTrue(app.switches["traffic-toggle"].exists)
+        // The driving settings moved here from the driving card (11/28).
+        XCTAssertTrue(app.switches["setting-buildings"].exists)
+        XCTAssertTrue(app.switches["setting-potholes"].exists)
+        XCTAssertTrue(app.segmentedControls["setting-appearance"].exists)
         app.buttons["close-map-modes"].tap()
         let flat = app.buttons["toggle-3d"]
         XCTAssertTrue(flat.waitForExistence(timeout: 5))

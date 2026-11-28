@@ -129,10 +129,10 @@ final class AccessibilityAuditTests: XCTestCase {
         audit(app, "ride near turn")
     }
 
-    func testNavigationSettings() {
+    func testTripButtons() {
         let app = launch(["-expanded", "YES"])
-        XCTAssertTrue(app.staticTexts["nav-settings"].waitForExistence(timeout: 10))
-        audit(app, "navigation settings")
+        XCTAssertTrue(app.buttons["add-stop"].waitForExistence(timeout: 10))
+        audit(app, "trip buttons")
     }
 
     func testReportMenu() {
