@@ -2,6 +2,9 @@
 # Run just the accessibility audit and list issues per screen.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Xcode 27.1+ (iOS 27 SDK); fails with a clear message when it is missing.
+# shellcheck disable=SC1091
+source scripts/xcode27.sh
 ./scripts/generate.sh >/dev/null
 while pgrep -x xcodebuild >/dev/null; do sleep 10; done
 SIM=$(./scripts/sim.sh)

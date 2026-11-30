@@ -4,6 +4,9 @@
 # Install the current build first (run_tests.sh ui or ship.sh leaves it installed).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Xcode 27.1+ (iOS 27 SDK); fails with a clear message when it is missing.
+# shellcheck disable=SC1091
+source scripts/xcode27.sh
 SIM=$(./scripts/sim.sh)
 xcrun simctl boot "$SIM" 2>/dev/null || true
 xcrun simctl bootstatus "$SIM" -b >/dev/null

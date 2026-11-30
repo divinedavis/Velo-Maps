@@ -10,6 +10,9 @@
 #   5. MetricKit wired + Organizer report (report-only)   6. cold-launch smoke test
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Xcode 27.1+ (iOS 27 SDK); fails with a clear message when it is missing.
+# shellcheck disable=SC1091
+source scripts/xcode27.sh
 # A ship started by hand had nothing keeping this Mac awake (it idle-sleeps on
 # battery after a minute); the nightly jobs already run under caffeinate.
 # Ends with this script; a closed lid still sleeps the Mac (2026-11-09).

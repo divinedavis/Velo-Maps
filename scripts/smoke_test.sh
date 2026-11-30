@@ -3,6 +3,9 @@
 # XCUITest run (own harness) does not prove that.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Xcode 27.1+ (iOS 27 SDK); fails with a clear message when it is missing.
+# shellcheck disable=SC1091
+source scripts/xcode27.sh
 SIM=$(./scripts/sim.sh)
 APP=build.nosync/dd/Build/Products/Debug-iphonesimulator/VeloMaps.app
 [ -d "$APP" ] || { echo "no app at $APP — run run_tests.sh first"; exit 1; }

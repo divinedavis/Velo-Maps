@@ -10,6 +10,9 @@
 # spend ~5 minutes repeating it. Performance tests always run (they are a measurement).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Xcode 27.1+ (iOS 27 SDK); fails with a clear message when it is missing.
+# shellcheck disable=SC1091
+source scripts/xcode27.sh
 WHAT="${1:-all}"
 ./scripts/generate.sh >/dev/null   # new files must be in the project
 SIM=$(./scripts/sim.sh)
@@ -40,8 +43,8 @@ run() {
 # Everything a test result depends on: app + test sources, the project (minus the build
 # number, which a ship bumps after the gates) and these scripts.
 sources_hash() {
-  { find VeloMaps VeloMapsTests VeloMapsUITests -type f ! -name .DS_Store -print0 | sort -z | xargs -0 shasum
-    grep -v CURRENT_PROJECT_VERSION project.yml; cat scripts/run_tests.sh scripts/sim.sh; xcodebuild -version
+  { find VeloMaps VeloMapsTests VeloMapsUITests VeloMapsWidgets Shared -type f ! -name .DS_Store -print0 | sort -z | xargs -0 shasum
+    grep -v CURRENT_PROJECT_VERSION project.yml; cat scripts/run_tests.sh scripts/sim.sh scripts/xcode27.sh; xcodebuild -version
   } | shasum | cut -d" " -f1
 }
 already_passed() {   # $1 = unit|ui
