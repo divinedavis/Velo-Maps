@@ -71,6 +71,13 @@ enum NavDistance {
         return String(format: "%.1f mi", m / 1609.34)
     }
 
-    /// For the narrowest spots (a width-limited Dynamic Island): "500ft", "1.2mi".
+    /// For the narrowest spots: "500ft", "1.2mi".
     static func short(_ m: Double) -> String { text(m).replacingOccurrences(of: " ", with: "") }
+
+    /// Number and unit apart, to stack them in a width-limited Dynamic Island (iOS 27: the
+    /// side-mounted island measured about four characters wide and cut "0.2mi" to "0.…").
+    static func parts(_ m: Double) -> (value: String, unit: String) {
+        let t = text(m).split(separator: " ")
+        return (String(t.first ?? ""), String(t.dropFirst().first ?? ""))
+    }
 }

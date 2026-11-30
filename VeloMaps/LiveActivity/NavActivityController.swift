@@ -81,8 +81,9 @@ final class NavActivityController {
 
     /// Activities left over from a previous run of the app (it was closed mid-trip).
     static func endStale() {
+        let stale = Activity<NavActivityAttributes>.activities     // taken now: a trip started later keeps its own
         Task {
-            for a in Activity<NavActivityAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+            for a in stale { await a.end(nil, dismissalPolicy: .immediate) }
         }
     }
 }

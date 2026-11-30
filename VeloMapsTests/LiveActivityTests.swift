@@ -67,6 +67,8 @@ struct LiveActivityTests {
             #expect(NavDistance.text(m) == walkDistance(m), "\(m) m")
         }
         #expect(NavDistance.short(804) == "0.5mi")
+        #expect(NavDistance.parts(804) == ("0.5", "mi"))
+        #expect(NavDistance.parts(100) == ("330", "ft"))
     }
 
     private func fixture() throws -> Route {

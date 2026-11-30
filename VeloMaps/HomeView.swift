@@ -53,17 +53,19 @@ final class AppModel: ObservableObject {
     init() {
         isDemo = UserDefaults.standard.string(forKey: "demo") != nil
         if isDemo { trip = Trip(defaults: .standard) }
-        NavActivityController.endStale()
-        // -demoLiveActivity YES (previews, manual checks): the demo ride's Live Activity too.
-        if let trip, UserDefaults.standard.bool(forKey: "demoLiveActivity") {
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(1))     // after endStale's sweep
-                self?.liveActivity.start(for: trip)
-            }
-        }
         places.onChange = { [weak self] in self?.placesChanged() }
         SearchRequests.handler = { [weak self] in self?.searchRequested = true }
-        placesChanged()
+        // Housekeeping that talks to other processes (ActivityKit, WidgetKit, Siri) waits until
+        // the first frame is up: done in init it slowed launch by ~0.2 s on the iOS 27 sim.
+        let demoActivity = trip != nil && UserDefaults.standard.bool(forKey: "demoLiveActivity")
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard let self else { return }
+            if !liveActivity.isRunning { NavActivityController.endStale() }   // left by a closed app
+            placesChanged()
+            // -demoLiveActivity YES (previews, manual checks): the demo ride's Live Activity too.
+            if demoActivity, let trip { liveActivity.start(for: trip) }
+        }
         // -autoStart "lat,lon,Name" (dev/QA only): route there from the first fix and start,
         // so a simulated GPS drive (simctl location) can be recorded without typing.
         if let s = UserDefaults.standard.string(forKey: "autoStart") {

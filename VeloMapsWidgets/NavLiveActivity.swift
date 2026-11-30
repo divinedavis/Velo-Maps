@@ -52,9 +52,22 @@ struct NavLiveActivity: Widget {
                 }
             } compactTrailing: {
                 IslandWidth { limited in
-                    Text(s.arrived ? "Here" : limited ? NavDistance.short(Double(s.metres)) : NavDistance.text(Double(s.metres)))
-                        .font(.system(size: 14, weight: .bold, design: .rounded)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                    if s.arrived {
+                        Image(systemName: "flag.checkered").font(.system(size: 14, weight: .bold))
+                    } else if limited {
+                        // Narrow island: the number over its unit, so neither gets cut.
+                        let d = NavDistance.parts(Double(s.metres))
+                        VStack(spacing: -1) {
+                            Text(d.value).font(.system(size: 14, weight: .bold, design: .rounded)).monospacedDigit()
+                            Text(d.unit).font(.system(size: 9, weight: .semibold))
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .accessibilityElement(children: .combine)
+                    } else {
+                        Text(NavDistance.text(Double(s.metres)))
+                            .font(.system(size: 14, weight: .bold, design: .rounded)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
                 }
             } minimal: {
                 Image(systemName: s.icon).font(.system(size: 14, weight: .bold)).foregroundStyle(veloRed)
