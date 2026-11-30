@@ -2,7 +2,9 @@ import SwiftUI
 import MapKit
 
 /// MKMapView in Apple's realistic-elevation (3D city) mode, with a chase camera locked behind
-/// the bus. UIKit rather than SwiftUI's Map because the camera is set every frame.
+/// the bus. UIKit rather than SwiftUI's Map because the camera is set every frame. Pinch, pan,
+/// twist or double-tap the map to look around: the chase stops (trip.followsVehicle) until
+/// Recenter eases the camera back behind the vehicle.
 struct TransitMapView: UIViewRepresentable {
     @ObservedObject var trip: Trip
     /// Screen y of the card's top edge; the camera keeps the bus a fixed gap above it.
@@ -19,7 +21,6 @@ struct TransitMapView: UIViewRepresentable {
         map.overrideUserInterfaceStyle = style
         map.showsCompass = false
         map.showsScale = false
-        map.isUserInteractionEnabled = false   // camera is driven by the trip
         map.delegate = context.coordinator
         map.accessibilityIdentifier = "transit-map"
         context.coordinator.attach(map)
@@ -53,6 +54,18 @@ struct TransitMapView: UIViewRepresentable {
 
         func attach(_ map: MKMapView) {
             self.map = map
+            // MapKit's own gestures move the map; ours only notice that the rider took over.
+            let gestures: [UIGestureRecognizer] = [
+                UIPanGestureRecognizer(), UIPinchGestureRecognizer(), UIRotationGestureRecognizer(),
+                { let t = UITapGestureRecognizer(); t.numberOfTapsRequired = 2; return t }(),
+            ]
+            for g in gestures {
+                g.addTarget(self, action: #selector(riderMovedMap(_:)))
+                g.delegate = self
+                g.cancelsTouchesInView = false
+                g.delaysTouchesEnded = false
+                map.addGestureRecognizer(g)
+            }
             map.addAnnotation(bus)
             syncRoute()
             placeCamera()
@@ -162,9 +175,41 @@ struct TransitMapView: UIViewRepresentable {
             let dt = lastTick == 0 ? 0 : min(link.timestamp - lastTick, 0.1)
             lastTick = link.timestamp
             if cardTop != lastCardTop { settledFrames = 0; lastCardTop = cardTop }
+            if trip.followsVehicle != following { followChanged(at: link.timestamp) }
             if trip.paused && settledFrames > 30 { return }   // nothing moving: let the map idle
             trip.advance(by: dt)
-            placeCamera(dt: dt)
+            placeCamera(dt: dt, moveCamera: following && link.timestamp >= returningUntil)
+        }
+
+        /// What the camera did last frame: chasing the vehicle, or left where the rider put it.
+        private var following = true
+        /// While Recenter's ease-back animation runs, the per-frame camera waits.
+        private var returningUntil: CFTimeInterval = 0
+
+        @objc private func riderMovedMap(_ g: UIGestureRecognizer) {
+            guard g.state == .began || g.state == .recognized else { return }
+            if trip.followsVehicle { trip.followsVehicle = false }
+        }
+
+        private func followChanged(at now: CFTimeInterval) {
+            following = trip.followsVehicle
+            settledFrames = 0
+            guard following, let map else { return }
+            // Recenter: ease from wherever the rider left the map back behind the vehicle.
+            let camera = chaseCamera(heading: cameraHeading ?? trip.route.vehicleHeading(at: trip.distance))
+            UIView.animate(withDuration: 0.6, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+                map.camera = camera
+            }
+            returningUntil = now + 0.6
+        }
+
+        /// Where the chase camera sits for `heading`: behind the vehicle, aimed `leadMetres` ahead.
+        private func chaseCamera(heading: CLLocationDirection) -> MKMapCamera {
+            let d = trip.distance
+            let coord = trip.laneStyle > 0 ? trip.route.lanePosition(at: d) : trip.route.position(at: d).0
+            return MKMapCamera(lookingAtCenter: coord.offset(by: leadMetres, bearing: heading),
+                               fromDistance: trip.cameraDistance,
+                               pitch: flatPitch ? 0 : trip.cameraPitch, heading: heading)
         }
 
         /// Camera heading, eased toward the vehicle's heading over time (not snapped to it).
@@ -175,7 +220,7 @@ struct TransitMapView: UIViewRepresentable {
         /// with it; the camera eases its heading toward the vehicle's (≈0.45 s time constant),
         /// and is centred on the vehicle, offset along the *camera* heading — following the
         /// line instead cut corners and swung the view (owner, 11/8: "the navigation skips").
-        private func placeCamera(dt: TimeInterval = 0) {
+        private func placeCamera(dt: TimeInterval = 0, moveCamera: Bool = true) {
             guard let map else { return }
             let d = trip.distance
             // The vehicle drives in its lane when a lane style is on.
@@ -186,9 +231,15 @@ struct TransitMapView: UIViewRepresentable {
             let delta = Self.shortestTurn(from: heading, to: travel)
             heading = Self.normalised(heading + delta * (1 - exp(-dt / 0.45)))
             cameraHeading = heading
-            let center = coord.offset(by: leadMetres, bearing: heading)
-            map.setCamera(MKMapCamera(lookingAtCenter: center, fromDistance: trip.cameraDistance,
-                                      pitch: flatPitch ? 0 : trip.cameraPitch, heading: heading), animated: false)
+            guard moveCamera else {
+                // The rider is looking around: the vehicle keeps driving under their camera,
+                // its icon turned against wherever they twisted the map.
+                let iconTurn = Self.shortestTurn(from: map.camera.heading, to: travel) * .pi / 180
+                vehicleView?.transform = CGAffineTransform(rotationAngle: iconTurn)
+                settledFrames += 1          // paused and left alone: the map can idle
+                return
+            }
+            map.setCamera(chaseCamera(heading: heading), animated: false)
             // Screen-up is the camera heading; turn the icon by the difference.
             let iconTurn = Self.shortestTurn(from: heading, to: travel) * .pi / 180
             vehicleView?.transform = CGAffineTransform(rotationAngle: iconTurn)
@@ -412,4 +463,10 @@ final class ReportAnnotation: NSObject, MKAnnotation {
             }
         }
     }
+}
+
+extension TransitMapView.Coordinator: UIGestureRecognizerDelegate {
+    /// Watch alongside MapKit's own gestures; never take a touch from them.
+    nonisolated func gestureRecognizer(_ g: UIGestureRecognizer,
+                                       shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }

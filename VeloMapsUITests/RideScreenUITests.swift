@@ -13,6 +13,36 @@ final class RideScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["end-ride"].exists, "End ride button missing from the card")
     }
 
+    /// Move the ride map to look around, like Apple Maps (owner, 11/30): the chase camera lets
+    /// go and a Recenter button appears; tapping it follows the vehicle again. Gestures are aimed
+    /// at the open map between the banner and the card: XCUITest's pinch() starts its fingers
+    /// at the element's edges, which on this full-screen map land on the card (it ended the ride).
+    /// A double-tap zoom and a drag go through the same "rider took over" code as a pinch.
+    func testMovingTheMapLetsGoUntilRecenter() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo", "drive", "-paused", "YES"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["end-ride"].waitForExistence(timeout: 10))
+        let recenter = app.buttons["recenter"]
+        XCTAssertFalse(recenter.exists, "Recenter shows only after the rider moves the map")
+        let tagged = app.otherElements["transit-map"]
+        let map = tagged.exists ? tagged : app.maps.firstMatch
+        XCTAssertTrue(map.exists, "no ride map")
+        let middle = map.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.42))
+        middle.doubleTap()                               // zoom in
+        XCTAssertTrue(recenter.waitForExistence(timeout: 3), "zooming the map should show Recenter")
+        sleep(2)                                         // the trip must not grab the camera back
+        XCTAssertTrue(recenter.exists, "the camera snapped back on its own")
+        XCTAssertTrue(app.buttons["end-ride"].exists, "the gesture should not touch the ride card")
+        recenter.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: recenter)
+        waitForExpectations(timeout: 3)
+        // Dragging the map lets go of the vehicle too.
+        middle.press(forDuration: 0.05, thenDragTo: map.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.55)))
+        XCTAssertTrue(recenter.waitForExistence(timeout: 3), "panning the map should show Recenter")
+    }
+
     /// One tap on End ride ends it (owner, 11/22: it used to need a 0.9 s hold).
     func testOneTapOnEndRideEndsTheRide() {
         let app = XCUIApplication()

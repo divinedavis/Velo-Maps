@@ -34,6 +34,26 @@ enum ReportKind: String, CaseIterable, Identifiable {
 ///
 /// A custom overlay rather than a system popover: iOS places popovers itself and covered the
 /// trip card with one (11/7). This always opens above the button row, right-aligned.
+/// Back to following the vehicle after the rider moved the map (Apple Maps' arrow button).
+struct RecenterButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "location.fill")
+                .scaledFont(19, .semibold)
+                .foregroundStyle(Color.accentColor)
+        }
+        .buttonStyle(.plain)
+        .frame(width: 46, height: 46)
+        .readableGlass(in: .circle, interactive: true)
+        .contentShape(Circle())
+        .accessibilityLabel("Recenter")
+        .accessibilityHint("Follows your vehicle again")
+        .accessibilityIdentifier("recenter")
+    }
+}
+
 struct ReportMenuButton: View {
     @Binding var isOpen: Bool
     let onReport: (ReportKind) -> Void

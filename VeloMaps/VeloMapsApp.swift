@@ -147,13 +147,21 @@ struct RideScreen: View {
                 if !trip.cardExpanded {
                     // Right edge beside the vehicle, leaving the line above the card for the road name.
                     // Everything is reported from "+", Pothole first (still one tap, no form).
-                    ReportMenuButton(isOpen: $showReportMenu) { kind in
-                        if kind == .pothole { reportPothole() } else {
-                            trip.report(kind)
-                            showToast("\(kind.rawValue) reported for all riders")
+                    HStack(alignment: .bottom) {
+                        // Moved the map (pinch, pan, twist)? Back behind the vehicle, like Apple Maps.
+                        if !trip.followsVehicle {
+                            RecenterButton { trip.followsVehicle = true }
+                                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                        }
+                        Spacer(minLength: 0)
+                        ReportMenuButton(isOpen: $showReportMenu) { kind in
+                            if kind == .pothole { reportPothole() } else {
+                                trip.report(kind)
+                                showToast("\(kind.rawValue) reported for all riders")
+                            }
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.8), value: trip.followsVehicle)
                     .transition(.opacity)
                     // The road the vehicle is on, centred on the route line just above the card.
                     if trip.roadStyle > 0 {

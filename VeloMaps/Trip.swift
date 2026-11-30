@@ -42,6 +42,9 @@ final class Trip: ObservableObject {
     let startExpanded: Bool
     /// Ride card swiped up to settings (shared so the screen can tidy around it).
     @Published var cardExpanded = false
+    /// The camera chases the vehicle. A pinch, pan or twist on the map lets the rider look
+    /// around (the vehicle keeps driving) until they tap Recenter, like Apple Maps (owner, 11/30).
+    @Published var followsVehicle = true
     let startPotholeTap: Bool
     let turnStyle: Int
     /// -signStyle 0…5: highway sign design inside the turn banner (0 = flat green sign, 4 = Junction, default).
