@@ -1,0 +1,7 @@
+Velo Maps now works with Siri and Shortcuts. You can say "Navigate home with Velo Maps", "Report a pothole in Velo Maps" or "Share my ETA with Velo Maps", and on iOS 27 Siri understands requests like these in your own words. Navigating starts a real trip, and a report drops the same marker the button does.
+
+Your next turn now shows on the Lock Screen and in the Dynamic Island while you drive, with the street, the distance and your arrival time. It starts when the trip starts and ends when you arrive or stop. Trips also keep moving forward while the phone is locked, so spoken directions carry on in the background.
+
+There is a new Home Screen widget, "Where to?", with your three most recent places. Tap one to start the trip, or tap the search pill to search. There is also a Control Center button that opens search, or Add Stop while you are driving.
+
+To test, start a trip and lock the phone: the next turn should stay current on the Lock Screen. Add the Velo Maps widget to your Home Screen and tap a recent place. Ask Siri to report a pothole while a trip is running.
