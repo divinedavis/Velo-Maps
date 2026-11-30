@@ -44,6 +44,9 @@ A few of the things you can do with Velo Maps:
 * **Road reports** — one tap to mark a pothole, police, an accident or a closed road. Reporting a closed road finds you a way around it.
 * **Walking mode** — a simpler glanceable screen for the walk at the end of a trip.
 * **Home and search** — an Apple Maps-style sheet with search, recent places and suggestions. The map opens flat (2D), and a route preview always fits the whole route above the sheet.
+* **Siri and Shortcuts** — "Navigate to Zabar's with Velo Maps", "Report a pothole in Velo Maps", "Share my ETA with Velo Maps" and "Stop navigation in Velo Maps" work out of the box. On iOS 27 the app also adopts Apple's maps App Intents schemas, so Siri can start, share and stop navigation and report incidents without set phrases.
+* **Live Activity** — the next turn, the distance to it and the arrival time on the Lock Screen and in the Dynamic Island, kept short when the island is narrow (iOS 27).
+* **Widget and Control Center** — a "Where to?" widget with your three newest places, each one tap from a trip, and a Control Center button that opens search.
 
 <p align="center">
   <img src="marketing/asc-screenshots/03-exit-sign.png" alt="A highway exit sign" width="190">
@@ -58,7 +61,7 @@ Feel free to [file an issue](https://github.com/divinedavis/Velo-Maps/issues/new
 
 ## Build Process
 
-Requirements: Xcode 26 or later, [XcodeGen](https://github.com/yonaskolb/XcodeGen), and an iOS 26 simulator or device.
+Requirements: Xcode 27.1 or later (the app builds against the iOS 27 SDK and still runs on iOS 26), [XcodeGen](https://github.com/yonaskolb/XcodeGen), and an iOS 26 or 27 simulator or device. The scripts find Xcode 27.1 on their own (`scripts/xcode27.sh`); set `VELO_XCODE=/path/to/Xcode.app` to choose one.
 
 ```sh
 ./scripts/generate.sh     # writes VeloMaps.xcodeproj and the local secrets file
@@ -73,9 +76,11 @@ Run the tests with `./scripts/run_tests.sh` (`unit`, `ui` or `perf` to run one s
 
 | Path | What's in it |
 | --- | --- |
-| `VeloMaps/` | The app: map views, trip logic, routing, turn banners, signs, voice, settings |
+| `VeloMaps/` | The app: map views, trip logic, routing, turn banners, signs, voice, settings, App Intents (`Intents/`), the Live Activity controller |
+| `VeloMapsWidgets/` | Widget extension: the Live Activity, the "Where to?" widget and the Control Center control |
+| `Shared/` | Code both the app and the extension compile: Live Activity content, widget data, links |
 | `VeloMapsTests/` | Unit tests (Swift Testing) |
-| `VeloMapsUITests/` | UI tests, including an accessibility audit |
+| `VeloMapsUITests/` | UI tests, including an accessibility audit, widget links and App Intents (AppIntentsTesting, iOS 27) |
 | `server/` | Two small Python services the app talks to: a voice proxy with a cache and daily budget, and a live-traffic routing proxy. Keys stay on the server |
 | `scripts/` | Project generation, tests, performance gate, shipping to TestFlight, marketing captures |
 | `marketing/` | App icon, screenshots and App Store creative |
