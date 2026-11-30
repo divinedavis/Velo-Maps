@@ -50,6 +50,7 @@
 		5B67C5F05913D5B1F61B21FC /* voice_cues.json in Resources */ = {isa = PBXBuildFile; fileRef = 8C1B3DB863EB563F650C63B7 /* voice_cues.json */; };
 		5D4D3ED8DD248F70F614ECBB /* ClosureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16098719CB62C54086E2257 /* ClosureTests.swift */; };
 		5EA8873A645ACF8C6E9BED97 /* PlacesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58AC9F4A77C1925CFA7BCFA2 /* PlacesTests.swift */; };
+		5F15E0775F6F02056D863DB3 /* AppIntentsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D40994AB6FD6FC227330BE /* AppIntentsUITests.swift */; };
 		636735F11441A21259148A94 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6E9F700D58E702F1719CC20 /* HomeView.swift */; };
 		66DD08EC7A2D53F5D8FD82E3 /* IntentActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21E6BD8682D13FCD386C03C9 /* IntentActions.swift */; };
 		6A1A5DD6EB3103FEFEF22427 /* SpeedLimitCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52EC3CAA5A571431A6A62E66 /* SpeedLimitCacheTests.swift */; };
@@ -92,7 +93,6 @@
 		B511CD312B0628EBB2B7561C /* cue-in-1-4-miles.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = CF5EF4817A96247E4FC4190B /* cue-in-1-4-miles.mp3 */; };
 		B83B38D2C033D4496EBA3823 /* VeloMapsWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F088744FC9FEC821EFAC7171 /* VeloMapsWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B8A223A737551CEA4D6748DC /* cue-pothole-ahead.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 3C838A258E403389EFC4EEA0 /* cue-pothole-ahead.mp3 */; };
-		BA6D6E8CEC71D80047C4A4B4 /* AppIntentsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 708AB1345E4FAC44D876AC04 /* AppIntentsUITests.swift */; };
 		BDA15A9CE1F08F6E71993A9F /* RoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B651899353F0285E30BC193 /* RoutingTests.swift */; };
 		BEAA49FC72CB24D0F4CA4DE4 /* WidgetPlaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E25F31899FB3D8E6AC743E /* WidgetPlaces.swift */; };
 		BFDA41BAC2A1835D4D4F7D3F /* TripTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 539BEDEE5378DF3DE173F9C2 /* TripTime.swift */; };
@@ -138,6 +138,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = F32D47293AF5EC5A88B11410;
 			remoteInfo = VeloMapsWidgets;
+		};
+		4F23FCDB1E1AABC73F74B360 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0F1185C43B870160DAAD9258 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = FC00F94EB1F92B3D74E51FBA;
+			remoteInfo = VeloMaps;
 		};
 		6FDFBF490C10F1446E50FDE4 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -228,7 +235,6 @@
 		6A9AC6978F33601402643A5B /* SpeedLimitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedLimitTests.swift; sourceTree = "<group>"; };
 		6DB637C58A466E35D35C74FF /* TurnBanners.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnBanners.swift; sourceTree = "<group>"; };
 		6DDD6068C1DCCDB983AA198D /* VeloMaps.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = VeloMaps.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		708AB1345E4FAC44D876AC04 /* AppIntentsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIntentsUITests.swift; sourceTree = "<group>"; };
 		712BF56AE1A9170B2A4940D3 /* cue-in-1-5-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-5-miles.mp3"; sourceTree = "<group>"; };
 		7308FE227F042D1390486D35 /* DemoDrive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoDrive.swift; sourceTree = "<group>"; };
 		7493EAB4777B9A09368449F8 /* VeloMapsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeloMapsApp.swift; sourceTree = "<group>"; };
@@ -245,6 +251,7 @@
 		86C38D0AC4F118CC33659B6F /* cue-in-1-7-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-7-miles.mp3"; sourceTree = "<group>"; };
 		87AFCC98A0845629A124D3BB /* HighwaySignView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighwaySignView.swift; sourceTree = "<group>"; };
 		87D26863B3F663318619DE0E /* cue-arriving-at-your-stop-west-96th-street.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-arriving-at-your-stop-west-96th-street.mp3"; sourceTree = "<group>"; };
+		88E38E98CD9033DA3201BE69 /* VeloMapsIntentUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeloMapsIntentUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8AD6EF1F45D7AF2167626986 /* VeloIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeloIntents.swift; sourceTree = "<group>"; };
 		8B9EDEE6BDB722DFBECABBF1 /* SearchControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchControl.swift; sourceTree = "<group>"; };
 		8C1B3DB863EB563F650C63B7 /* voice_cues.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = voice_cues.json; sourceTree = "<group>"; };
@@ -272,6 +279,7 @@
 		BBEC96B87C1BBBCBD59BAC39 /* Closures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Closures.swift; sourceTree = "<group>"; };
 		BE4DAE7EBC92850FEAB0FB9A /* cue-in-0-2-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-0-2-miles.mp3"; sourceTree = "<group>"; };
 		BF76B5EEFEDB9AE52F656187 /* VeloMapsWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VeloMapsWidgets.entitlements; sourceTree = "<group>"; };
+		C0D40994AB6FD6FC227330BE /* AppIntentsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIntentsUITests.swift; sourceTree = "<group>"; };
 		C4E4699EC6116574DFB6F55E /* WidgetLinkUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLinkUITests.swift; sourceTree = "<group>"; };
 		C803D127340667FB58AAFF5D /* cue-in-700-feet.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-700-feet.mp3"; sourceTree = "<group>"; };
 		CF5EF4817A96247E4FC4190B /* cue-in-1-4-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-4-miles.mp3"; sourceTree = "<group>"; };
@@ -302,6 +310,7 @@
 			isa = PBXGroup;
 			children = (
 				6DDD6068C1DCCDB983AA198D /* VeloMaps.app */,
+				88E38E98CD9033DA3201BE69 /* VeloMapsIntentUITests.xctest */,
 				22552EE8A53F8F11C97F75F5 /* VeloMapsTests.xctest */,
 				9C2954C852647DC0D7FB32E1 /* VeloMapsUITests.xctest */,
 				F088744FC9FEC821EFAC7171 /* VeloMapsWidgets.appex */,
@@ -313,7 +322,6 @@
 			isa = PBXGroup;
 			children = (
 				1F83616889070531F0DC14C2 /* AccessibilityAuditTests.swift */,
-				708AB1345E4FAC44D876AC04 /* AppIntentsUITests.swift */,
 				2472BFD92AE37F3B96F0BD10 /* HomeUITests.swift */,
 				32573F74E4AD75883BFA8502 /* PerformanceTests.swift */,
 				4A9FF142C594E6A0D9C4E123 /* RideScreenUITests.swift */,
@@ -354,6 +362,7 @@
 			children = (
 				EF8279055473D29E33F7F54D /* Shared */,
 				B492C707B703954D061238EC /* VeloMaps */,
+				B59405EA93EBB9D1A772375E /* VeloMapsIntentUITests */,
 				32695CB6737318EF1C665238 /* VeloMapsTests */,
 				057360DECA8E4341FEBA639B /* VeloMapsUITests */,
 				B1DA44D1C216C9ED973DF2BE /* VeloMapsWidgets */,
@@ -426,6 +435,14 @@
 				EB4A285232BBB3F3E7F27844 /* VoiceCues */,
 			);
 			path = VeloMaps;
+			sourceTree = "<group>";
+		};
+		B59405EA93EBB9D1A772375E /* VeloMapsIntentUITests */ = {
+			isa = PBXGroup;
+			children = (
+				C0D40994AB6FD6FC227330BE /* AppIntentsUITests.swift */,
+			);
+			path = VeloMapsIntentUITests;
 			sourceTree = "<group>";
 		};
 		BDAFEF2DC0387C3B239DFF78 /* Intents */ = {
@@ -504,6 +521,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		86BA3658EE8B0A4DB89AEEB0 /* VeloMapsIntentUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 723AE6545D2945B28783104C /* Build configuration list for PBXNativeTarget "VeloMapsIntentUITests" */;
+			buildPhases = (
+				62CC461500C809B3F5421554 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7F6F587BA2E316C24A616C92 /* PBXTargetDependency */,
+			);
+			name = VeloMapsIntentUITests;
+			packageProductDependencies = (
+			);
+			productName = VeloMapsIntentUITests;
+			productReference = 88E38E98CD9033DA3201BE69 /* VeloMapsIntentUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		B3FC7B2192A6E13FD7DE3CA3 /* VeloMapsTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = BAAB1FA33858951A8DA6F346 /* Build configuration list for PBXNativeTarget "VeloMapsTests" */;
@@ -587,6 +622,11 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					86BA3658EE8B0A4DB89AEEB0 = {
+						DevelopmentTeam = CG89RY4W6R;
+						ProvisioningStyle = Automatic;
+						TestTargetID = FC00F94EB1F92B3D74E51FBA;
+					};
 					B3FC7B2192A6E13FD7DE3CA3 = {
 						DevelopmentTeam = CG89RY4W6R;
 						ProvisioningStyle = Automatic;
@@ -621,6 +661,7 @@
 			projectRoot = "";
 			targets = (
 				FC00F94EB1F92B3D74E51FBA /* VeloMaps */,
+				86BA3658EE8B0A4DB89AEEB0 /* VeloMapsIntentUITests */,
 				B3FC7B2192A6E13FD7DE3CA3 /* VeloMapsTests */,
 				B4D6D654FA75AF0E918C9D97 /* VeloMapsUITests */,
 				F32D47293AF5EC5A88B11410 /* VeloMapsWidgets */,
@@ -696,7 +737,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				FCFF17518389098CB3EF78A0 /* AccessibilityAuditTests.swift in Sources */,
-				BA6D6E8CEC71D80047C4A4B4 /* AppIntentsUITests.swift in Sources */,
 				1D31132F0A4B3BDA45B8CC17 /* HomeUITests.swift in Sources */,
 				6CEC3C6F9DBAE7F13A360A07 /* PerformanceTests.swift in Sources */,
 				C116C162B6ED7B90AC005CA2 /* RideScreenUITests.swift in Sources */,
@@ -780,6 +820,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		62CC461500C809B3F5421554 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F15E0775F6F02056D863DB3 /* AppIntentsUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		FE7533953D41370D8952E145 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -808,6 +856,11 @@
 			target = FC00F94EB1F92B3D74E51FBA /* VeloMaps */;
 			targetProxy = ACF474695A7E6957B2718528 /* PBXContainerItemProxy */;
 		};
+		7F6F587BA2E316C24A616C92 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = FC00F94EB1F92B3D74E51FBA /* VeloMaps */;
+			targetProxy = 4F23FCDB1E1AABC73F74B360 /* PBXContainerItemProxy */;
+		};
 		D2B58135492A7DB27B83BFC1 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = F32D47293AF5EC5A88B11410 /* VeloMapsWidgets */;
@@ -825,16 +878,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
-				);
-				OTHER_LDFLAGS = (
-					"-weak_framework",
-					AppIntentsTesting,
-				);
-				OTHER_SWIFT_FLAGS = (
-					"-Xfrontend",
-					"-disable-autolink-framework",
-					"-Xfrontend",
-					AppIntentsTesting,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.divinedavis.VeloMapsUITests;
 				SDKROOT = iphoneos;
@@ -936,16 +979,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
-				);
-				OTHER_LDFLAGS = (
-					"-weak_framework",
-					AppIntentsTesting,
-				);
-				OTHER_SWIFT_FLAGS = (
-					"-Xfrontend",
-					"-disable-autolink-framework",
-					"-Xfrontend",
-					AppIntentsTesting,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.divinedavis.VeloMapsUITests;
 				SDKROOT = iphoneos;
@@ -1077,6 +1110,24 @@
 			};
 			name = Release;
 		};
+		D8EC1FEFFBFC30EBA028E13F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.divinedavis.VeloMapsIntentUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = VeloMaps;
+			};
+			name = Release;
+		};
 		DA21BEE386B4F04F909C703B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1097,6 +1148,24 @@
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
+		};
+		DBFFF2BF6CCC3D3CED33BF1B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.divinedavis.VeloMapsIntentUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = VeloMaps;
+			};
+			name = Debug;
 		};
 		E1F93BC716256F7F4AA3B563 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1140,6 +1209,15 @@
 			buildConfigurations = (
 				E1F93BC716256F7F4AA3B563 /* Debug */,
 				CEDB1DD4C4A36727649B4695 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		723AE6545D2945B28783104C /* Build configuration list for PBXNativeTarget "VeloMapsIntentUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DBFFF2BF6CCC3D3CED33BF1B /* Debug */,
+				D8EC1FEFFBFC30EBA028E13F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

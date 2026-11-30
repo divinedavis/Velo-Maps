@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Unit (Swift Testing) + UI tests (incl. accessibility audit), then performance tests into
-# build.nosync/perf.xcresult for perf_gate.py.
+# build.nosync/perf.xcresult for perf_gate.py, then the Siri/Shortcuts intent tests on an
+# iOS 27 simulator (AppIntentsTesting cannot load on iOS 26).
 #
-#   ./scripts/run_tests.sh            # unit + ui + perf
-#   ./scripts/run_tests.sh unit|ui|perf
+#   ./scripts/run_tests.sh            # unit + ui + perf + intents
+#   ./scripts/run_tests.sh unit|ui|perf|intents
 #
 # VELO_REUSE_PASSED=1 (ship.sh sets it): skip the unit or UI suite when it already passed on
 # exactly these sources (build.nosync/passed-*), so a ship right after a green run does not
@@ -43,11 +44,11 @@ run() {
 # Everything a test result depends on: app + test sources, the project (minus the build
 # number, which a ship bumps after the gates) and these scripts.
 sources_hash() {
-  { find VeloMaps VeloMapsTests VeloMapsUITests VeloMapsWidgets Shared -type f ! -name .DS_Store -print0 | sort -z | xargs -0 shasum
+  { find VeloMaps VeloMapsTests VeloMapsUITests VeloMapsIntentUITests VeloMapsWidgets Shared -type f ! -name .DS_Store -print0 | sort -z | xargs -0 shasum
     grep -v CURRENT_PROJECT_VERSION project.yml; cat scripts/run_tests.sh scripts/sim.sh scripts/xcode27.sh; xcodebuild -version
   } | shasum | cut -d" " -f1
 }
-already_passed() {   # $1 = unit|ui
+already_passed() {   # $1 = unit|ui|intents
   [ "${VELO_REUSE_PASSED:-}" = 1 ] && [ "$(cat "build.nosync/passed-$1" 2>/dev/null)" = "$(sources_hash)" ]
 }
 
@@ -102,8 +103,34 @@ perf() {
   echo "perf: results in build.nosync/perf.xcresult"
 }
 
+# Siri and Shortcuts through AppIntentsTesting, on their own iOS 27 simulator. One simulator at
+# a time on this Mac: the main one is shut down first and this one afterwards.
+intents() {
+  echo "== Siri intents (AppIntentsTesting, iOS ${VELO_INTENTS_IOS:-27.1}) =="
+  if already_passed intents; then echo "intents: already passed on these exact sources — not repeated"; return; fi
+  rm -f build.nosync/passed-intents
+  local sim27
+  sim27=$(VELO_SIM_NAME="Velo Maps Phone 27" VELO_SIM_IOS="${VELO_INTENTS_IOS:-27.1}" VELO_SIM_DEVICE="${VELO_INTENTS_DEVICE:-iPhone Duo}" ./scripts/sim.sh) \
+    || { echo "intents: FAILED — no iOS 27 simulator to run them on" >&2; exit 1; }
+  xcrun simctl shutdown "$SIM" 2>/dev/null || true
+  xcrun simctl boot "$sim27" 2>/dev/null || true
+  xcrun simctl bootstatus "$sim27" -b >/dev/null
+  local log=build.nosync/intents.log rc
+  set +e
+  xcodebuild test -project VeloMaps.xcodeproj -destination "id=$sim27" -jobs 4 -scheme VeloMapsIntents \
+    -derivedDataPath build.nosync/dd-intents -only-testing:VeloMapsIntentUITests >"$log" 2>&1; rc=$?
+  set -e
+  xcrun simctl shutdown "$sim27" 2>/dev/null || true
+  grep -E "error:|Test Case .*failed|\*\* TEST" "$log" | cut -c1-400 | tail -40 >&2 || true
+  [ $rc -eq 0 ] || { echo "intents: FAILED (log $log)" >&2; exit 1; }
+  local n; n=$(grep -cE "Test Case .*passed" "$log" || true)
+  [ "$n" -gt 0 ] || { echo "intents: zero intent tests ran"; exit 1; }
+  echo "intents: $n test(s) passed"
+  sources_hash > build.nosync/passed-intents
+}
+
 case "$WHAT" in
-  unit) unit ;; ui) ui ;; perf) perf ;;
-  all) unit; ui; perf ;;
-  *) echo "usage: run_tests.sh [unit|ui|perf|all]"; exit 2 ;;
+  unit) unit ;; ui) ui ;; perf) perf ;; intents) intents ;;
+  all) unit; ui; perf; intents ;;
+  *) echo "usage: run_tests.sh [unit|ui|perf|intents|all]"; exit 2 ;;
 esac

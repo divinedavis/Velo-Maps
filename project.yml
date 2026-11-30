@@ -92,10 +92,19 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: VeloMaps
-        # AppIntentsTesting (Xcode 27) is iOS 27-only: weak-link it so the UI tests still load
-        # on iOS 26 simulators, where those tests skip themselves.
-        OTHER_LDFLAGS: ["-weak_framework", "AppIntentsTesting"]
-        OTHER_SWIFT_FLAGS: ["-Xfrontend", "-disable-autolink-framework", "-Xfrontend", "AppIntentsTesting"]
+  # Siri/Shortcuts tests through Apple's AppIntentsTesting. A target of their own, run only on
+  # an iOS 27 simulator: the framework cannot load on iOS 26 (see the file's header).
+  VeloMapsIntentUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "27.0"
+    sources: [VeloMapsIntentUITests]
+    dependencies:
+      - target: VeloMaps
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: VeloMaps
 schemes:
   # App + UI tests (audit, perf). The app built here must NOT host the unit tests: hosting
   # embeds XCTest frameworks + an inject dylib into the app, and on 11/7 such apps crashed in
@@ -107,6 +116,13 @@ schemes:
         VeloMapsUITests: [test]
     test:
       targets: [VeloMapsUITests]
+  VeloMapsIntents:
+    build:
+      targets:
+        VeloMaps: all
+        VeloMapsIntentUITests: [test]
+    test:
+      targets: [VeloMapsIntentUITests]
   VeloMapsUnit:
     build:
       targets:

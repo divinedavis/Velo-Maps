@@ -31,7 +31,8 @@ def main():
     # Shared/ is compiled into the app too (and the widget extension).
     app_files = glob.glob(os.path.join(ROOT, "VeloMaps", "**", "*.swift"), recursive=True) \
         + glob.glob(os.path.join(ROOT, "Shared", "*.swift"))
-    test_files = glob.glob(os.path.join(ROOT, "VeloMapsUITests", "*.swift"))
+    test_files = glob.glob(os.path.join(ROOT, "VeloMapsUITests", "*.swift")) \
+        + glob.glob(os.path.join(ROOT, "VeloMapsIntentUITests", "*.swift"))
     app_literals = {m.group(1) for f in app_files for m in LITERAL.finditer(open(f).read())}
     patterns = [as_regex(l) for l in app_literals]
 

@@ -7,6 +7,7 @@
 # Gates, in order (Apple quality gates, owner rule for every TestFlight push):
 #   1. test coverage from source   2. Swift Testing unit suites
 #   3. UI tests + accessibility audit   4. XCTMetric launch perf vs. baseline
+#   4c. Siri intent tests (AppIntentsTesting) on an iOS 27 simulator
 #   5. MetricKit wired + Organizer report (report-only)   6. cold-launch smoke test
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -46,7 +47,7 @@ grep -q "MXMetricManager.shared.add" VeloMaps/Metrics.swift && grep -q "Metrics.
   || { echo "MetricKit subscriber not wired"; exit 1; }
 
 ./scripts/generate.sh >/dev/null
-stage "2-4. unit, UI + accessibility audit, performance"
+stage "2-4. unit, UI + accessibility audit, performance, Siri intents (iOS 27)"
 VELO_REUSE_PASSED=1 ./scripts/run_tests.sh all   # suites that passed on these sources are not repeated
 stage "4b. perf gate"
 python3 -I scripts/perf_gate.py build.nosync/perf.xcresult
