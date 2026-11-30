@@ -271,6 +271,7 @@ struct HomeView: View {
                     Annotation("You", coordinate: fix.coordinate) {
                         Circle().fill(.blue).frame(width: 18, height: 18)
                             .overlay(Circle().stroke(.white, lineWidth: 3)).shadow(radius: 3)
+                            .accessibilityLabel("Your location")
                             .accessibilityIdentifier("you-dot")
                     }
                 }
