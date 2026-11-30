@@ -101,7 +101,8 @@ final class Trip: ObservableObject {
     private(set) var avoid: [CLLocationCoordinate2D] = []
     /// Live: the rider just reported the road ahead closed → find a way around (AppModel).
     @Published private(set) var wantsDetour = false
-    private var arrived = false
+    /// Live: the car got to the destination (the Live Activity ends then).
+    @Published private(set) var arrived = false
     /// Live: a stop on the way (Add Stop, owner 11/28, like Apple Maps). Every reroute goes via
     /// it until the car gets there (AppModel), then the trip carries on to the destination.
     @Published private(set) var stop: TripStop?
@@ -221,7 +222,8 @@ final class Trip: ObservableObject {
             .min { $0.1 < $1.1 }
     }
 
-    func advance(by dt: TimeInterval) {
+    func advance(by dt: TimeInterval, now: Date = Date()) {
+        lastAdvanceAt = now
         guard !paused, route.length > 0 else { return }
         if live {
             // Between GPS fixes, carry on at the GPS speed; ease toward each new fix so the
@@ -245,6 +247,23 @@ final class Trip: ObservableObject {
         }
     }
     private var sincePublish: TimeInterval = 0
+    private var lastAdvanceAt: Date?
+
+    /// The map's display link drives `advance` and stops while the app is in the background
+    /// (screen locked, another app open). Live trips then catch up here from each GPS fix, so
+    /// the turn, voice prompts and the Live Activity keep moving. A no-op while the display
+    /// link is running (it advanced within the last half second).
+    func advanceIfIdle(now: Date = Date()) {
+        guard live, let last = lastAdvanceAt else { lastAdvanceAt = now; return }
+        let idle = now.timeIntervalSince(last)
+        guard idle > 0.5 else { return }
+        let steps = min(50, Int((min(idle, 5) / 0.1).rounded(.up)))
+        for _ in 0..<steps { advance(by: min(idle, 5) / Double(steps), now: now) }
+    }
+
+    /// Show something on the ride screen and give the warning haptic (reports made from Siri,
+    /// Shortcuts and other places outside the screen).
+    func announce(_ text: String) { announcement = Announcement(text: text) }
 
     func endRide() {
         if live { ended = true; return }

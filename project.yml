@@ -14,11 +14,26 @@ targets:
   VeloMaps:
     type: application
     platform: iOS
-    sources: [VeloMaps]
+    # Shared/: code the widget extension also compiles (Live Activity content, widget data,
+    # links, the search intent).
+    sources: [VeloMaps, Shared]
+    dependencies:
+      - target: VeloMapsWidgets
     info:
       path: VeloMaps/Info.plist
       properties:
         UIBackgroundModes: [location, audio]
+        # The trip's next turn on the Lock Screen and in the Dynamic Island.
+        NSSupportsLiveActivities: true
+        # velomaps:// links from the widget and the Control Center control (Shared/DeepLink.swift).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.divinedavis.velomaps
+            CFBundleURLSchemes: [velomaps]
+    # The App Group carries the newest recents to the widget (Shared/WidgetPlaces.swift).
+    entitlements:
+      path: VeloMaps/VeloMaps.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.divinedavis.velomaps]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.divinedavis.velomaps
@@ -32,6 +47,30 @@ targets:
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"
+  # Home Screen widget, Live Activity and Control Center control.
+  VeloMapsWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [VeloMapsWidgets, Shared]
+    info:
+      path: VeloMapsWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Velo Maps
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: VeloMapsWidgets/VeloMapsWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.divinedavis.velomaps]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.divinedavis.velomaps.widgets
+        PRODUCT_NAME: VeloMapsWidgets
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Velo Maps
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
   VeloMapsTests:
     type: bundle.unit-test
     platform: iOS
@@ -53,6 +92,10 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: VeloMaps
+        # AppIntentsTesting (Xcode 27) is iOS 27-only: weak-link it so the UI tests still load
+        # on iOS 26 simulators, where those tests skip themselves.
+        OTHER_LDFLAGS: ["-weak_framework", "AppIntentsTesting"]
+        OTHER_SWIFT_FLAGS: ["-Xfrontend", "-disable-autolink-framework", "-Xfrontend", "AppIntentsTesting"]
 schemes:
   # App + UI tests (audit, perf). The app built here must NOT host the unit tests: hosting
   # embeds XCTest frameworks + an inject dylib into the app, and on 11/7 such apps crashed in

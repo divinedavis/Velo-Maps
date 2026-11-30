@@ -1,0 +1,88 @@
+import ActivityKit
+import Foundation
+
+/// The trip's Live Activity: the next turn on the Lock Screen and in the Dynamic Island.
+/// Started with a trip, updated when the next turn changes or the distance to it drops a
+/// coarse step (NavActivityThrottle), ended on arrival or when the trip ends.
+@MainActor
+final class NavActivityController {
+    typealias State = NavActivityAttributes.ContentState
+
+    private var activity: Activity<NavActivityAttributes>?
+    private var throttle = NavActivityThrottle()
+    private var loop: Task<Void, Never>?
+    private weak var trip: Trip?
+
+    /// The rider can turn Live Activities off per app in Settings.
+    static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+
+    var isRunning: Bool { activity != nil }
+
+    /// What the Live Activity shows for `trip` right now.
+    static func state(for trip: Trip, now: Date) -> State {
+        let m = trip.nextManeuver ?? trip.route.maneuvers.last
+        return State(maneuverID: m?.id ?? -1,
+                     icon: trip.arrived ? "mappin.circle.fill" : m?.icon ?? "arrow.up",
+                     instruction: trip.arrived ? "Arrived at \(trip.route.destination)" : m?.instruction ?? trip.route.destination,
+                     title: m?.title ?? trip.route.destination,
+                     metres: trip.arrived ? 0 : NavActivityContent.roundedMetres(trip.metresToManeuver),
+                     arrival: NavActivityContent.roundedArrival(minutesLeft: trip.minutesLeft, now: now),
+                     arrived: trip.arrived)
+    }
+
+    func start(for trip: Trip) {
+        end()
+        guard Self.enabled else { return }
+        let now = Date()
+        let state = Self.state(for: trip, now: now)
+        throttle = NavActivityThrottle()
+        _ = throttle.shouldSend(state, now: now)
+        do {
+            activity = try Activity.request(attributes: NavActivityAttributes(destination: trip.route.destination),
+                                            content: .init(state: state, staleDate: now.addingTimeInterval(15 * 60)))
+        } catch {
+            return      // turned off, or too many activities: the trip carries on without one
+        }
+        self.trip = trip
+        // Once a second is plenty: the throttle sends only real changes. While the app is in the
+        // background the trip itself advances from each GPS fix (Trip.advanceIfIdle).
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                self?.tick()
+            }
+        }
+    }
+
+    func tick(now: Date = Date()) {
+        guard let trip, let activity else { return }
+        let state = Self.state(for: trip, now: now)
+        guard throttle.shouldSend(state, now: now) else { return }
+        let content = ActivityContent(state: state, staleDate: now.addingTimeInterval(15 * 60))
+        if state.arrived {
+            // Leave "Arrived" up for a couple of minutes, then the system removes it.
+            loop?.cancel()
+            loop = nil
+            self.activity = nil
+            Task { await activity.end(content, dismissalPolicy: .after(now.addingTimeInterval(120))) }
+        } else {
+            Task { await activity.update(content) }
+        }
+    }
+
+    func end() {
+        loop?.cancel()
+        loop = nil
+        trip = nil
+        guard let activity else { return }
+        self.activity = nil
+        Task { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+
+    /// Activities left over from a previous run of the app (it was closed mid-trip).
+    static func endStale() {
+        Task {
+            for a in Activity<NavActivityAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+        }
+    }
+}

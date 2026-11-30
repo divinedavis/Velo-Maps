@@ -6,6 +6,8 @@
     `XCTAssertFalse(...)` lines are deliberate "must be gone" checks and are skipped.
   * UNCOVERED: an app source file that sets accessibility identifiers, none of which any
     UI test queries — a new screen has to come with at least one test.
+  * STALE INTENT: an AppIntentsTesting lookup (`defs.intents["ReportPotholeIntent"]`,
+    `.entities[...]`, `.enums[...]`) names a type the app no longer declares.
 
 Exit 1 with a list on any failure.
 """
@@ -16,6 +18,8 @@ LITERAL = re.compile(r'"((?:\\\((?:[^()]|\([^()]*\))*\)|\\.|[^"\\])*)"')
 QUERY = re.compile(r'\["((?:[^"\\]|\\.)*)"\]')
 IDENT = re.compile(r'accessibilityIdentifier\("((?:\\\((?:[^()]|\([^()]*\))*\)|[^"\\])*)"\)')
 INTERP = re.compile(r'\\\((?:[^()]|\([^()]*\))*\)')
+# AppIntentsTesting looks intents/entities/enums up by their Swift type name.
+INTENT_LOOKUP = re.compile(r'\.(?:intents|entities|enums|transientEntities|valueQueries)\["(\w+)"\]')
 
 
 def as_regex(lit):
@@ -24,14 +28,21 @@ def as_regex(lit):
 
 
 def main():
-    app_files = glob.glob(os.path.join(ROOT, "VeloMaps", "**", "*.swift"), recursive=True)
+    # Shared/ is compiled into the app too (and the widget extension).
+    app_files = glob.glob(os.path.join(ROOT, "VeloMaps", "**", "*.swift"), recursive=True) \
+        + glob.glob(os.path.join(ROOT, "Shared", "*.swift"))
     test_files = glob.glob(os.path.join(ROOT, "VeloMapsUITests", "*.swift"))
     app_literals = {m.group(1) for f in app_files for m in LITERAL.finditer(open(f).read())}
     patterns = [as_regex(l) for l in app_literals]
 
+    app_source = "\n".join(open(f).read() for f in app_files)
     queried, stale = set(), []
     for f in test_files:
         for n, line in enumerate(open(f), 1):
+            for t in INTENT_LOOKUP.findall(line):
+                if not re.search(r'\b(?:struct|enum|class)\s+' + re.escape(t) + r'\b', app_source):
+                    stale.append(f"{os.path.basename(f)}:{n}: intent type \"{t}\" not declared in the app")
+            line = INTENT_LOOKUP.sub("", line)
             if "XCTAssertFalse" in line:
                 continue
             for q in QUERY.findall(line):

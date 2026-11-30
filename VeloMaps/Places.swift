@@ -17,7 +17,8 @@ struct SavedPlace: Codable, Identifiable, Equatable {
 
     var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
 
-    init(kind: Kind, name: String, subtitle: String = "", coordinate: CLLocationCoordinate2D, date: Date? = nil) {
+    init(id: UUID = UUID(), kind: Kind, name: String, subtitle: String = "", coordinate: CLLocationCoordinate2D, date: Date? = nil) {
+        self.id = id
         self.date = date
         self.kind = kind
         self.name = name
@@ -46,6 +47,8 @@ final class PlacesStore: ObservableObject {
     @Published private(set) var pinned: [SavedPlace] = []
     @Published private(set) var recents: [SavedPlace] = []
     private let defaults: UserDefaults
+    /// Called after every saved change (AppModel refreshes the widget and Siri's suggestions).
+    var onChange: (() -> Void)?
 
     private struct Stored: Codable {
         var home: SavedPlace?
@@ -127,7 +130,11 @@ final class PlacesStore: ObservableObject {
     private func save() {
         let s = Stored(home: home, work: work, pinned: pinned, recents: recents)
         if let data = try? JSONEncoder().encode(s) { defaults.set(data, forKey: Self.key) }
+        onChange?()
     }
+
+    /// Fixed id of the demo "Symphony Space" recent, so a UI test can open its widget link.
+    static let demoSymphonySpace = UUID(uuidString: "5E1A0000-0000-4000-8000-000000000001")!
 
     /// `-demoPlaces YES` (screenshots, UI tests): a filled-in sheet on the Upper West Side.
     private func seedDemo() {
@@ -135,7 +142,7 @@ final class PlacesStore: ObservableObject {
         work = SavedPlace(kind: .work, name: "Work", subtitle: "Columbus Circle", coordinate: .init(latitude: 40.7681, longitude: -73.9819))
         pinned = [SavedPlace(kind: .pinned, name: "Lincoln Center", subtitle: "Broadway", coordinate: .init(latitude: 40.7725, longitude: -73.9835))]
         recents = [
-            SavedPlace(kind: .recent, name: "Symphony Space", subtitle: "2537 Broadway, New York", coordinate: .init(latitude: 40.7937, longitude: -73.9720), date: Date()),
+            SavedPlace(id: Self.demoSymphonySpace, kind: .recent, name: "Symphony Space", subtitle: "2537 Broadway, New York", coordinate: .init(latitude: 40.7937, longitude: -73.9720), date: Date()),
             SavedPlace(kind: .recent, name: "Zabar's", subtitle: "2245 Broadway, New York", coordinate: .init(latitude: 40.7848, longitude: -73.9800), date: Date().addingTimeInterval(-2 * 86_400)),
             SavedPlace(kind: .recent, name: "Central Park Zoo", subtitle: "East 64th Street, New York", coordinate: .init(latitude: 40.7678, longitude: -73.9718), date: Date().addingTimeInterval(-12 * 86_400)),
         ]

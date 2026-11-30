@@ -4,6 +4,8 @@ import MapKit
 /// App state: the live trip (or the scripted demo for tests/previews) and the phone's location.
 @MainActor
 final class AppModel: ObservableObject {
+    /// The one model: the app's scene and the App Intents (Siri, Shortcuts) share it.
+    static let shared = AppModel()
     let location = LocationService()
     let walk = Walk()
     let places = PlacesStore()
@@ -20,6 +22,17 @@ final class AppModel: ObservableObject {
     private var closuresFetched = Date.distantPast
     private var fetchingClosures = false
     static let closuresEvery: TimeInterval = 15 * 60
+    /// The trip's Live Activity (Lock Screen, Dynamic Island).
+    let liveActivity = NavActivityController()
+    /// A widget or Control Center link asked for search: Home opens it, or Add Stop's search
+    /// while driving.
+    @Published var searchRequested = false
+    /// Something for Home to show (a widget link to a place that was removed, a failed route).
+    @Published var homeMessage: String?
+    /// Siri, Shortcuts or the widget is finding a route to this place.
+    @Published var pendingNavigation: String?
+    /// Share ETA from Siri or Shortcuts (the share sheet, or a message to someone).
+    @Published var shareRequest: ShareRequest?
 
     func refreshClosures(near c: CLLocationCoordinate2D?) async {
         guard let c, !fetchingClosures, Date().timeIntervalSince(closuresFetched) >= Self.closuresEvery else { return }
@@ -40,6 +53,17 @@ final class AppModel: ObservableObject {
     init() {
         isDemo = UserDefaults.standard.string(forKey: "demo") != nil
         if isDemo { trip = Trip(defaults: .standard) }
+        NavActivityController.endStale()
+        // -demoLiveActivity YES (previews, manual checks): the demo ride's Live Activity too.
+        if let trip, UserDefaults.standard.bool(forKey: "demoLiveActivity") {
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))     // after endStale's sweep
+                self?.liveActivity.start(for: trip)
+            }
+        }
+        places.onChange = { [weak self] in self?.placesChanged() }
+        SearchRequests.handler = { [weak self] in self?.searchRequested = true }
+        placesChanged()
         // -autoStart "lat,lon,Name" (dev/QA only): route there from the first fix and start,
         // so a simulated GPS drive (simctl location) can be recorded without typing.
         if let s = UserDefaults.standard.string(forKey: "autoStart") {
@@ -67,6 +91,7 @@ final class AppModel: ObservableObject {
         fasterSwitches = 0
         if let fix = location.fix { trip.update(fix: fix) }
         loadLimits(for: trip)
+        liveActivity.start(for: trip)
     }
 
     /// On the route, every 1–3 minutes (FasterRoute.Policy, by distance left): ask for
@@ -146,6 +171,7 @@ final class AppModel: ObservableObject {
 
     func end() {
         location.setNavigating(false)
+        liveActivity.end()
         trip = nil
     }
 
@@ -155,6 +181,7 @@ final class AppModel: ObservableObject {
         startIfAsked(from: fix)
         guard let trip, trip.live else { return }
         trip.update(fix: fix)
+        trip.advanceIfIdle()            // screen locked: no display link moving the trip
         if trip.wantsDetour, !rerouting, Date().timeIntervalSince(lastReroute) > 5 {
             reroute(trip, from: fix, detour: true)
             return
@@ -309,6 +336,20 @@ struct HomeView: View {
             }
         }
         .onChange(of: query) { _, q in search.query = q }
+        // The widget's "Where to?" and the Control Center control (velomaps://search).
+        .onChange(of: model.searchRequested, initial: true) { _, on in
+            guard on else { return }
+            model.searchRequested = false
+            preview = nil
+            cancelSearch()
+            searching = true
+            withAnimation { detent = .large }
+        }
+        .onChange(of: model.homeMessage, initial: true) { _, message in
+            guard let message else { return }
+            model.homeMessage = nil
+            error = message
+        }
         // Sheet moved between heights: keep the whole route in what's left of the map.
         .onChange(of: detent) { _, d in
             if let preview, d != .large { frame(preview.points, detent: d) }
@@ -391,7 +432,19 @@ struct HomeView: View {
             searchBar
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if let error { Text(error).scaledFont(14, .semibold).foregroundStyle(Color.tripRed(.light)) }
+                    if let error {
+                        Text(error).scaledFont(14, .semibold).foregroundStyle(Color.tripRed(.light))
+                            .accessibilityIdentifier("home-error")
+                    }
+                    if let name = model.pendingNavigation {
+                        // Siri, Shortcuts or the widget asked for a trip; it starts on its own.
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("Starting a route to \(name)…").scaledFont(15, .semibold)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("pending-navigation")
+                    }
                     if let preview {
                         previewCard(preview)
                     } else if let category {

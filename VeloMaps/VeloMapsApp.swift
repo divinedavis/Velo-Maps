@@ -3,7 +3,7 @@ import CoreLocation
 
 @main
 struct VeloMapsApp: App {
-    @StateObject private var model = AppModel()
+    @StateObject private var model = AppModel.shared
 
     init() {
         Metrics.shared.start()
@@ -36,13 +36,20 @@ struct RootView: View {
         Group {
             if let trip = model.trip {
                 RideScreen(trip: trip, walk: model.walk, here: { model.location.fix?.coordinate },
-                           addStop: { await model.addStop($0) }) { model.end() }
+                           addStop: { await model.addStop($0) }, searchRequested: $model.searchRequested) { model.end() }
                     .id(ObjectIdentifier(trip))
             } else {
                 HomeView(model: model)
             }
         }
         .onChange(of: location.fix) { _, fix in if let fix { model.handle(fix) } }
+        // velomaps:// links from the widget and the Control Center control (DeepLink).
+        .onOpenURL { model.open($0) }
+        // Share ETA from Siri or Shortcuts.
+        .sheet(item: $model.shareRequest) { request in
+            ShareETASheet(request: request) { model.shareRequest = nil }
+                .ignoresSafeArea()
+        }
     }
 }
 
@@ -53,6 +60,8 @@ struct RideScreen: View {
     var here: () -> CLLocationCoordinate2D? = { nil }
     /// Add Stop: reroute via the stop; nil when done, else what went wrong.
     var addStop: (TripStop) async -> String? = { _ in "Stops can be added on a real drive" }
+    /// A widget or Control Center search link arrived while driving: open Add Stop's search.
+    var searchRequested: Binding<Bool> = .constant(false)
     /// Live: the trip ended (End ride, or arrived) — back to "Where to?".
     var onExit: () -> Void = {}
     @State private var showAddStop = false
@@ -72,6 +81,11 @@ struct RideScreen: View {
         .preferredColorScheme(scheme)
         .dynamicTypeSize(...maxTextSize)
         .onChange(of: trip.ended) { _, ended in if ended { onExit() } }
+        .onChange(of: searchRequested.wrappedValue, initial: true) { _, on in
+            guard on else { return }
+            searchRequested.wrappedValue = false
+            showAddStop = true
+        }
         .onChange(of: trip.announcement) { _, a in
             guard let a else { return }
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
