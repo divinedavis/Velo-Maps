@@ -38,6 +38,24 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["trip-card"].waitForExistence(timeout: 10), "navigation did not start")
     }
 
+    /// The blue dot opens in the middle of the map left above the half sheet, like Apple Maps
+    /// (owner, 11/30), not in the middle of the screen where it touched the sheet's top edge.
+    func testLocationDotCentredAboveTheSheet() {
+        let app = launch()
+        XCTAssertTrue(app.textFields["where-to"].waitForExistence(timeout: 10))
+        let dot = app.descendants(matching: .any)["you-dot"]
+        XCTAssertTrue(dot.waitForExistence(timeout: 10), "no location dot")
+        let screen = app.windows.firstMatch.frame
+        let sheetTop = screen.height * 0.55                     // half detent = 45% of the screen
+        let topInset = app.statusBars.firstMatch.exists ? app.statusBars.firstMatch.frame.maxY : 54
+        let expected = (topInset + sheetTop) / 2
+        // The camera eases in; wait for it to settle near the middle of the visible map.
+        let settled = NSPredicate { _, _ in abs(dot.frame.midY - expected) < 40 }
+        let ok = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 8)
+        XCTAssertEqual(ok, .completed, "dot at y=\(dot.frame.midY), expected ~\(expected) (sheet top \(sheetTop))")
+        XCTAssertEqual(dot.frame.midX, screen.midX, accuracy: 20)
+    }
+
     func testPlacesRowRoutesHome() {
         let app = launch(["-demoPlaces", "YES"])
         let home = app.buttons["place-home"]

@@ -271,6 +271,7 @@ struct HomeView: View {
                     Annotation("You", coordinate: fix.coordinate) {
                         Circle().fill(.blue).frame(width: 18, height: 18)
                             .overlay(Circle().stroke(.white, lineWidth: 3)).shadow(radius: 3)
+                            .accessibilityIdentifier("you-dot")
                     }
                 }
                 // Every NYC street closure on now, and the ones the route goes around: yellow.
@@ -294,6 +295,9 @@ struct HomeView: View {
             }
             .mapStyle(mapStyle)
             .mapControls { MapCompass(); MapScaleView() }
+            // The sheet covers the bottom of the map: tell the map, so "centre" means the middle
+            // of what's left showing and the blue dot sits there, like Apple Maps (owner, 11/30).
+            .safeAreaPadding(.bottom, mapBottomPadding(detent))
             .ignoresSafeArea()
             // Full screen; safeAreaInsets here are the ones it ignores (the status bar on top).
             .onGeometryChange(for: CGSize.self) { $0.size } action: { mapSize = $0 }
@@ -375,13 +379,24 @@ struct HomeView: View {
         d == Self.peek ? 96 : d == Self.half ? mapSize.height * 0.45 : mapSize.height
     }
 
+    /// The bottom of the map the sheet hides, given to the map as safe area so its centre is
+    /// the middle of what's showing. The full-screen sheet counts as half: nothing shows then.
+    private func mapBottomPadding(_ d: PresentationDetent) -> CGFloat {
+        sheetHeight(d == .large ? Self.half : d)
+    }
+
     /// Fit `points` into the map left showing above the sheet and below the status bar, clear
     /// of the map buttons, with Apple Maps' gentle camera move (owner, 11/28: "never being cut
-    /// off by the sheet").
+    /// off by the sheet"). The map already keeps a `.rect` inside its safe area (which ends at
+    /// the sheet), so the rect is sized for that area — sizing it for the whole screen as well
+    /// counted the sheet twice and shrank the route into the top third (11/30).
     private func frame(_ points: [CLLocationCoordinate2D], detent d: PresentationDetent) {
+        let pad = mapBottomPadding(detent)          // the safe area the map has right now
+        let area = CGSize(width: mapSize.width, height: mapSize.height - pad)
         guard mapSize.width > 0, let rect = MapFraming.rect(
-            fitting: points, in: mapSize,
-            visible: UIEdgeInsets(top: topInset + 24, left: 28, bottom: sheetHeight(d) + 28, right: 72))
+            fitting: points, in: area,
+            visible: UIEdgeInsets(top: topInset + 24, left: 28,
+                                  bottom: max(sheetHeight(d) - pad, 0) + 28, right: 72))
         else { return }
         withAnimation(.easeInOut(duration: 0.8)) { camera = .rect(rect) }
     }
