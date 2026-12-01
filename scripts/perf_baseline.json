@@ -1,21 +1,21 @@
 {
   "PerformanceTests/testLaunch() :: Duration (ApplicationFirstFramePresentationResponsive)": {
     "history": [
-      0.9738,
       0.9958,
       0.973,
       1.0195,
-      0.9753
+      0.9753,
+      1.0616
     ],
     "unit": "s"
   },
   "PerformanceTests/testLaunchToRideReady() :: Clock Monotonic Time": {
     "history": [
-      4.0089,
       4.0391,
       4.0508,
       4.0519,
-      4.0475
+      4.0475,
+      4.0729
     ],
     "unit": "s"
   }
