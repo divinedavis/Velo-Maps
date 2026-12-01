@@ -19,6 +19,13 @@ struct NavActivityAttributes: ActivityAttributes {
         /// When the trip gets there, to the whole minute.
         var arrival: Date
         var arrived: Bool
+
+        /// What the card and the expanded island print beside the turn arrow: the street
+        /// alone, "West 72nd Street" (owner, 2026-11-30: "just have the street name because
+        /// the icon indicates they have to turn right"). The whole instruction once arrived
+        /// ("Arrived at ..."), or when the turn has no name to show. VoiceOver, which cannot
+        /// see the arrow, still reads `instruction`.
+        var headline: String { arrived || title.isEmpty ? instruction : title }
     }
 
     /// Where the trip is going ("Symphony Space").

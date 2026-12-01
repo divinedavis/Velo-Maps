@@ -45,7 +45,15 @@ final class SystemSurfacesUITests: XCTestCase {
         sleep(4)   // the activity starts 1.5 s after launch
         shot("in-app")
 
+        // One press does not always leave the app (it stayed in front once in three runs,
+        // 11/30, and the "island" screenshots were of the app's own turn banner).
         XCUIDevice.shared.press(.home)
+        if !app.wait(for: .runningBackground, timeout: 4) {
+            // The Home button was ignored (seen twice): bring SpringBoard forward itself.
+            springboard.activate()
+            _ = app.wait(for: .runningBackground, timeout: 6)
+        }
+        XCTAssertNotEqual(app.state, .runningForeground, "the app should be behind the Home Screen")
         sleep(3)
         shot("dynamic-island-compact")
 

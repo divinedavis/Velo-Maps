@@ -31,7 +31,8 @@ struct NavLiveActivity: Widget {
                     .padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(s.instruction).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(s.headline).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
+                        .accessibilityLabel(s.instruction)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -98,7 +99,8 @@ struct NavLockScreenView: View {
                     Text(NavDistance.text(Double(state.metres)))
                         .font(.system(size: 28, weight: .bold, design: .rounded)).monospacedDigit()
                 }
-                Text(state.instruction).font(.system(size: 16, weight: .semibold)).lineLimit(2)
+                Text(state.headline).font(.system(size: 16, weight: .semibold)).lineLimit(2)
+                    .accessibilityLabel(state.instruction)
             }
             Spacer(minLength: 8)
             if !state.arrived {

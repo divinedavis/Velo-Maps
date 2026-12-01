@@ -17,6 +17,15 @@ struct LiveActivityTests {
               metres: metres, arrival: arrival, arrived: arrived)
     }
 
+    /// Beside the arrow the card prints the street alone; the arrow says which way.
+    @Test func theCardNamesTheStreetNotTheTurn() {
+        #expect(state().headline == "W 96 St")
+        #expect(state(arrived: true).headline == "Turn left onto W 96 St", "arrived: the whole line, as sent")
+        var unnamed = state()
+        unnamed.title = ""
+        #expect(unnamed.headline == "Turn left onto W 96 St", "no name to show: the instruction")
+    }
+
     @Test func distancesMoveInCoarseSteps() {
         #expect(NavActivityContent.roundedMetres(-3) == 0)
         #expect(NavActivityContent.roundedMetres(44) == 40)
