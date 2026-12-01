@@ -26,6 +26,17 @@ struct LiveActivityTests {
         #expect(unnamed.headline == "Turn left onto W 96 St", "no name to show: the instruction")
     }
 
+    /// The countdown ring: empty beyond half a mile, closing as the turn nears, full at it.
+    @Test func theRingClosesAsTheTurnNears() {
+        let p = { (m: Int) in NavActivityContent.ringProgress(metres: m, arrived: false) }
+        #expect(p(5_000) == 0 && p(800) == 0, "nothing drawn until the turn is within half a mile")
+        #expect(p(400) == 0.5)
+        #expect(p(0) == 1)
+        #expect(p(600) < p(400) && p(400) < p(90) && p(90) < p(10), "closer is fuller")
+        #expect(p(-20) == 1, "a negative distance is at the turn")
+        #expect(NavActivityContent.ringProgress(metres: 300, arrived: true) == 1, "arrived: closed")
+    }
+
     @Test func distancesMoveInCoarseSteps() {
         #expect(NavActivityContent.roundedMetres(-3) == 0)
         #expect(NavActivityContent.roundedMetres(44) == 40)

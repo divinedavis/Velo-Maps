@@ -1,0 +1,3 @@
+The turn arrow on your Lock Screen card and in the Dynamic Island now sits inside a countdown ring. The red ring starts closing when the turn is half a mile away and is full when you reach it, so you can see how close the turn is at a glance.
+
+To check: start a trip and lock the phone to see the card. Then unlock, go to the Home Screen and press and hold the island at the top. Watch the ring close as you approach a turn.

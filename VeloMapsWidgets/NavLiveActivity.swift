@@ -16,7 +16,7 @@ struct NavLiveActivity: Widget {
             let s = context.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    ManeuverTile(icon: s.icon, size: 52)
+                    ManeuverRing(icon: s.icon, progress: NavActivityContent.ringProgress(metres: s.metres, arrived: s.arrived), size: 52)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 0) {
@@ -93,7 +93,7 @@ struct NavLockScreenView: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
-            ManeuverTile(icon: state.icon, size: 58)
+            ManeuverRing(icon: state.icon, progress: NavActivityContent.ringProgress(metres: state.metres, arrived: state.arrived), size: 60)
             VStack(alignment: .leading, spacing: 2) {
                 if !state.arrived {
                     Text(NavDistance.text(Double(state.metres)))
@@ -116,18 +116,30 @@ struct NavLockScreenView: View {
     }
 }
 
-/// The red turn tile with a white arrow (TurnBannerLanes in the app).
-struct ManeuverTile: View {
+/// The turn arrow inside a countdown ring: a faint track, and a red arc that closes as the
+/// turn gets nearer (NavActivityContent.ringProgress). The owner picked it over the solid red
+/// tile from five ideas (2026-11-30). The arrow and track take the card's own text colour, so
+/// they read on the island's black and on the Lock Screen's material alike.
+struct ManeuverRing: View {
     let icon: String
+    /// 0...1 of the ring drawn.
+    let progress: Double
     let size: CGFloat
 
     var body: some View {
-        Image(systemName: icon)
-            .font(.system(size: size * 0.55, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(veloRed, in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
-            .accessibilityHidden(true)
+        let line = size * 0.085
+        ZStack {
+            Circle().stroke(Color.primary.opacity(0.18), lineWidth: line)
+            Circle().trim(from: 0, to: min(1, max(0, progress)))
+                .stroke(veloRed, style: StrokeStyle(lineWidth: line, lineCap: .round))
+                .rotationEffect(.degrees(-90))      // starts at twelve o'clock
+            Image(systemName: icon)
+                .font(.system(size: size * 0.48, weight: .bold))
+                .foregroundStyle(Color.primary)
+        }
+        .padding(line / 2)                          // the stroke stays inside the frame
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 

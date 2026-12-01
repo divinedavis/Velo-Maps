@@ -43,6 +43,18 @@ enum NavActivityContent {
         return Int((m / step).rounded() * step)
     }
 
+    /// The ring around the turn arrow starts closing this far from the turn: half a mile.
+    static let ringWindowMetres = 800.0
+
+    /// How much of the countdown ring is drawn, 0...1: empty until the turn is within
+    /// `ringWindowMetres`, then closing as it nears, full at the turn and once arrived
+    /// (owner picked the countdown ring from five turn-signal ideas, 2026-11-30). It reads
+    /// the same rounded distance the card prints, so the ring and the number move together.
+    static func ringProgress(metres: Int, arrived: Bool) -> Double {
+        if arrived { return 1 }
+        return 1 - min(1, max(0, Double(metres)) / ringWindowMetres)
+    }
+
     /// Arrival time to the whole minute, so seconds of drift don't count as a change.
     static func roundedArrival(minutesLeft: Int, now: Date) -> Date {
         let t = now.addingTimeInterval(Double(max(0, minutesLeft)) * 60).timeIntervalSinceReferenceDate
