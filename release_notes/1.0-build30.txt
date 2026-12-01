@@ -1,0 +1,5 @@
+The trip's card on your Lock Screen and in the Dynamic Island now shows just the street you turn onto, such as "West 72nd Street". The arrow beside it already tells you which way to turn.
+
+When you press and hold the Dynamic Island during a trip, the distance to the turn now stays on one line and the arrival time is no longer cut off at the edge.
+
+To check: start a trip and lock the phone to see the card. Then unlock, go to the Home Screen and press and hold the island at the top.
