@@ -18,7 +18,7 @@ struct SpeedLimitView: View {
                 case 3: roundSign(limit)
                 case 4: speedometer(limit, speed, over)
                 case 5: chip(limit)
-                default: usSign(limit, scale: 1)
+                default: sign(limit, scale: 1)
                 }
             }
             .accessibilityElement(children: .ignore)
@@ -28,24 +28,25 @@ struct SpeedLimitView: View {
         }
     }
 
-    /// 1 — The US regulatory sign (MUTCD R2-1): white, black border, SPEED LIMIT over the number.
-    private func usSign(_ limit: Int, scale: CGFloat) -> some View {
-        VStack(spacing: -2 * scale) {
-            Text("SPEED").scaledFont(10 * scale, .heavy).fontWidth(.condensed)
-            Text("LIMIT").scaledFont(10 * scale, .heavy).fontWidth(.condensed)
-            Text("\(limit)").scaledFont(30 * scale, .heavy).fontWidth(.condensed).monospacedDigit()
+    /// 1 — Clean white sign (owner's pick of five, 12/1): still reads as a road sign, without the
+    /// black border or the word SPEED. White in light and dark, like the sign on the street.
+    private func sign(_ limit: Int, scale: CGFloat) -> some View {
+        VStack(spacing: -1 * scale) {
+            Text("LIMIT").scaledFont(8.5 * scale, .heavy).tracking(1 * scale)
+                .foregroundStyle(Color(red: 0.36, green: 0.38, blue: 0.42))
+            Text("\(limit)").scaledFont(31 * scale, .heavy, .rounded).monospacedDigit()
+                .foregroundStyle(.black)
         }
-        .foregroundStyle(.black)
-        .frame(width: 52 * scale, height: 66 * scale)
-        .background(.white, in: RoundedRectangle(cornerRadius: 9 * scale, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 7 * scale, style: .continuous).inset(by: 3 * scale).stroke(.black, lineWidth: 1.6 * scale))
-        .shadow(color: .black.opacity(0.22), radius: 6, y: 3)
+        .padding(.top, 2 * scale)
+        .frame(width: 52 * scale, height: 62 * scale)
+        .background(.white, in: RoundedRectangle(cornerRadius: 14 * scale, style: .continuous))
+        .shadow(color: .black.opacity(0.28), radius: 6, y: 3)
     }
 
-    /// 2 — Glass pill: the US sign with your current speed beside it.
+    /// 2 — Glass pill: the sign with your current speed beside it.
     private func withSpeed(_ limit: Int, _ speed: Int, _ over: Bool) -> some View {
         HStack(spacing: 10) {
-            usSign(limit, scale: 0.78)
+            sign(limit, scale: 0.78)
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(speed)").scaledFont(28, .bold, .rounded).monospacedDigit()
                     .foregroundStyle(over ? Color.tripRed(scheme) : .primary)
@@ -78,7 +79,7 @@ struct SpeedLimitView: View {
         .frame(width: 66, height: 66)
         .background { if over { Circle().fill(Color.tripRed(scheme)) } }
         .readableGlass(in: .circle)
-        .overlay(alignment: .bottomTrailing) { usSign(limit, scale: 0.55).offset(x: 16, y: 10) }
+        .overlay(alignment: .bottomTrailing) { sign(limit, scale: 0.55).offset(x: 16, y: 10) }
         .padding(.trailing, 16).padding(.bottom, 10)
     }
 

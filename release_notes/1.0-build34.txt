@@ -1,0 +1,3 @@
+The speed limit sign has a cleaner look. It is still a white sign under the turn banner, now without the black border and the word SPEED: just LIMIT and the number.
+
+To check: start a trip on a street with a posted limit and look at the top left, under the turn banner.

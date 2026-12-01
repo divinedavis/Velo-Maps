@@ -337,6 +337,10 @@ final class RideScreenUITests: XCTestCase {
             XCTAssertTrue(sign.waitForExistence(timeout: 10))
             XCTAssertEqual(sign.label, expected)
             XCTAssertLessThan(sign.frame.midX, app.windows.firstMatch.frame.width / 2, "should be on the left")
+            // Kept with the results so the sign's look can be read by eye after a design change.
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "speed-limit-\(args[1])"; shot.lifetime = .keepAlways
+            add(shot)
             app.terminate()
         }
     }
