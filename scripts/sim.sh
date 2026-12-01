@@ -19,7 +19,7 @@ for devs in json.load(sys.stdin)['devices'].values():
 if [ -z "$UDID" ]; then
   RT=$(xcrun simctl list runtimes -j | /usr/bin/python3 -I -c "
 import json,sys
-rs=[r for r in json.load(sys.stdin)['runtimes'] if r['platform']=='iOS' and r['isAvailable'] and r['version']=='$RUNTIME']
+rs=[r for r in json.load(sys.stdin)['runtimes'] if r['platform']=='iOS' and r['isAvailable'] and (r['version']=='$RUNTIME' or r['version'].startswith('$RUNTIME.'))]
 print(rs[0]['identifier'] if rs else '')")
   [ -n "$RT" ] || { echo "sim.sh: no iOS $RUNTIME simulator runtime is installed" >&2; exit 1; }
   UDID=$(xcrun simctl create "$NAME" "$DEVICE" "$RT")

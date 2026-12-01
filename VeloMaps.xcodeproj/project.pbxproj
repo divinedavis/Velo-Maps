@@ -126,6 +126,7 @@
 		EC23C54C85E2C355F28120F3 /* cue-in-1-9-miles.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 64D6C5F6CEFADA2DCD6149A9 /* cue-in-1-9-miles.mp3 */; };
 		EC48C25C97B0258BC6636D80 /* Closures.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBEC96B87C1BBBCBD59BAC39 /* Closures.swift */; };
 		EDAA7E27CCFFE2E103B67F68 /* Router.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9EA014A1B1A9F1B89B4E58F /* Router.swift */; };
+		EDBB5E85D2493D34AB1B7851 /* SystemSurfacesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C2C6CE1D6C796A53EB27F49 /* SystemSurfacesUITests.swift */; };
 		EDD9340B0BC420E8645A20CE /* ReportMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2508B8D1102329ADD59647AD /* ReportMenu.swift */; };
 		F6CAB96C392174BDAC05F726 /* AppModel+Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AEC90A96AA388B79EC07912 /* AppModel+Intents.swift */; };
 		FCFF17518389098CB3EF78A0 /* AccessibilityAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F83616889070531F0DC14C2 /* AccessibilityAuditTests.swift */; };
@@ -233,6 +234,7 @@
 		69A88E0FEAB6D131D7553405 /* cue-in-1000-feet.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1000-feet.mp3"; sourceTree = "<group>"; };
 		69F884E6910F55D7F12C3CE8 /* cue-in-500-feet.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-500-feet.mp3"; sourceTree = "<group>"; };
 		6A9AC6978F33601402643A5B /* SpeedLimitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedLimitTests.swift; sourceTree = "<group>"; };
+		6C2C6CE1D6C796A53EB27F49 /* SystemSurfacesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSurfacesUITests.swift; sourceTree = "<group>"; };
 		6DB637C58A466E35D35C74FF /* TurnBanners.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnBanners.swift; sourceTree = "<group>"; };
 		6DDD6068C1DCCDB983AA198D /* VeloMaps.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = VeloMaps.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		712BF56AE1A9170B2A4940D3 /* cue-in-1-5-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-5-miles.mp3"; sourceTree = "<group>"; };
@@ -325,6 +327,7 @@
 				2472BFD92AE37F3B96F0BD10 /* HomeUITests.swift */,
 				32573F74E4AD75883BFA8502 /* PerformanceTests.swift */,
 				4A9FF142C594E6A0D9C4E123 /* RideScreenUITests.swift */,
+				6C2C6CE1D6C796A53EB27F49 /* SystemSurfacesUITests.swift */,
 				C4E4699EC6116574DFB6F55E /* WidgetLinkUITests.swift */,
 			);
 			path = VeloMapsUITests;
@@ -740,6 +743,7 @@
 				1D31132F0A4B3BDA45B8CC17 /* HomeUITests.swift in Sources */,
 				6CEC3C6F9DBAE7F13A360A07 /* PerformanceTests.swift in Sources */,
 				C116C162B6ED7B90AC005CA2 /* RideScreenUITests.swift in Sources */,
+				EDBB5E85D2493D34AB1B7851 /* SystemSurfacesUITests.swift in Sources */,
 				52E8CC0B2A70BE383133EFE9 /* WidgetLinkUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

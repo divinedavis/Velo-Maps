@@ -20,11 +20,15 @@ struct NavLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 0) {
+                        // One line at its own width: seen on screen for the first time on
+                        // 11/30, "300 ft" broke into "300" over "ft" in the narrow region.
                         Text(s.arrived ? "Here" : NavDistance.text(Double(s.metres)))
-                            .font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
-                        Text(s.arrived ? "" : "to turn").font(.caption).foregroundStyle(.secondary)
+                            .font(.system(size: 24, weight: .bold, design: .rounded)).monospacedDigit()
+                            .lineLimit(1).fixedSize()
+                        Text(s.arrived ? "" : "to turn").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    .minimumScaleFactor(0.7)
+                    // Clear of the island's rounded corner.
+                    .padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     Text(s.instruction).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
@@ -36,10 +40,14 @@ struct NavLiveActivity: Widget {
                             .font(.subheadline.weight(.semibold)).lineLimit(1)
                         Spacer(minLength: 8)
                         if !s.arrived {
-                            Text("Arrive \(s.arrival, style: .time)")
+                            // Never cut: the destination beside it gives way instead
+                            // ("Arrive 7:28 PM" lost its "M" to the corner, 11/30).
+                            Text("Arrive \(s.arrival, style: .time)").lineLimit(1).fixedSize()
                         }
                     }
                     .font(.subheadline)
+                    // Clear of the island's rounded corners on both sides.
+                    .padding(.horizontal, 10)
                 }
             } compactLeading: {
                 IslandWidth { limited in
