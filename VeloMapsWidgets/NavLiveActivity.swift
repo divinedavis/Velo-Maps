@@ -15,35 +15,47 @@ struct NavLiveActivity: Widget {
         } dynamicIsland: { context in
             let s = context.state
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    ManeuverRing(icon: s.icon, progress: NavActivityContent.ringProgress(metres: s.metres, arrived: s.arrived), size: 52)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        // One line at its own width: seen on screen for the first time on
-                        // 11/30, "300 ft" broke into "300" over "ft" in the narrow region.
+                // The owner's pick of five layouts (2026-11-30, "#2", the progress bar): the
+                // arrow and street on the left, the distance on the right, a red bar across
+                // the island that fills as the turn nears, then arrival and time left.
+                // One row for the arrow, the street and the distance, so they share a baseline:
+                // in separate regions the distance sat higher than the street (second capture).
+                DynamicIslandExpandedRegion(.leading, priority: 1) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: s.icon)
+                            .font(.system(size: 22, weight: .bold)).foregroundStyle(veloRed)
+                            .accessibilityHidden(true)
+                        Text(s.headline)
+                            .font(.system(size: 19, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                            .accessibilityLabel(s.instruction)
+                        Spacer(minLength: 8)
+                        // One line at its own width: "300 ft" once broke into "300" over "ft".
                         Text(s.arrived ? "Here" : NavDistance.text(Double(s.metres)))
-                            .font(.system(size: 24, weight: .bold, design: .rounded)).monospacedDigit()
+                            .font(.system(size: 22, weight: .bold, design: .rounded)).monospacedDigit()
                             .lineLimit(1).fixedSize()
-                        Text(s.arrived ? "" : "to turn").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    // Clear of the island's rounded corner.
-                    .padding(.trailing, 6)
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    Text(s.headline).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
-                        .accessibilityLabel(s.instruction)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    // Clear of the island's rounded corners.
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity)
+                    // Beside the camera the leading region is a narrow strip and the street
+                    // was cut to "West 7…" (first capture, 11/30): the row goes below it.
+                    .dynamicIsland(verticalPlacement: .belowIfTooWide)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    // The arrival time alone (owner, 11/30, from his phone: "We don't need the
-                    // destination on here"). Never cut by the island's rounded corner.
-                    if !s.arrived {
-                        Text("Arrive \(s.arrival, style: .time)")
-                            .font(.subheadline).lineLimit(1).fixedSize()
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .padding(.horizontal, 10)
+                    VStack(spacing: 8) {
+                        TurnProgressBar(progress: NavActivityContent.ringProgress(metres: s.metres, arrived: s.arrived))
+                        if !s.arrived {
+                            HStack {
+                                // Never cut by the island's corner; the time left gives way.
+                                Text("Arrive \(s.arrival, style: .time)").lineLimit(1).fixedSize()
+                                Spacer(minLength: 8)
+                                Text(NavActivityContent.timeLeftText(until: s.arrival, now: .now)).lineLimit(1)
+                            }
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        }
                     }
+                    .padding(.horizontal, 10)
+                    .padding(.top, 4)
                 }
             } compactLeading: {
                 // The turn arrow alone, then the distance on the other side (owner, 11/30: "the
@@ -104,6 +116,24 @@ struct NavLockScreenView: View {
         }
         .padding(16)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The expanded island's countdown: a faint track and a red bar that fills as the turn nears
+/// (NavActivityContent.ringProgress, the same measure as the Lock Screen card's ring).
+struct TurnProgressBar: View {
+    /// 0...1 of the bar filled.
+    let progress: Double
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.18))
+                Capsule().fill(veloRed).frame(width: g.size.width * min(1, max(0, progress)))
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
     }
 }
 

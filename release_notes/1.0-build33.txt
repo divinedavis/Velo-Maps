@@ -1,0 +1,3 @@
+Pressing and holding the Dynamic Island during a trip now shows a new layout. The turn arrow and street are on the left and the distance is on the right. A red bar across the island fills as the turn gets nearer, and underneath are your arrival time and the minutes left.
+
+To check: start a trip, go to the Home Screen and press and hold the island at the top. Watch the red bar fill as you approach a turn.

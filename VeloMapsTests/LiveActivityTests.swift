@@ -37,6 +37,17 @@ struct LiveActivityTests {
         #expect(NavActivityContent.ringProgress(metres: 300, arrived: true) == 1, "arrived: closed")
     }
 
+    /// The expanded island's "5 min left", worked out from the arrival time.
+    @Test func timeLeftReadsInMinutesThenHours() {
+        let now = Date(timeIntervalSinceReferenceDate: 0)
+        let t = { (s: TimeInterval) in NavActivityContent.timeLeftText(until: now.addingTimeInterval(s), now: now) }
+        #expect(t(5 * 60) == "5 min left")
+        #expect(t(4 * 60 + 10) == "5 min left", "part of a minute counts as the next one")
+        #expect(t(20) == "1 min left" && t(-30) == "1 min left", "never 0 while the trip is going")
+        #expect(t(60 * 60) == "1 hr left")
+        #expect(t(95 * 60) == "1 hr 35 min left")
+    }
+
     @Test func distancesMoveInCoarseSteps() {
         #expect(NavActivityContent.roundedMetres(-3) == 0)
         #expect(NavActivityContent.roundedMetres(44) == 40)

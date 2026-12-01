@@ -55,6 +55,15 @@ enum NavActivityContent {
         return 1 - min(1, max(0, Double(metres)) / ringWindowMetres)
     }
 
+    /// "5 min left" for the expanded island, from the arrival time: whole minutes, rounded
+    /// up so it never says 0 while the trip is still going; hours past the hour.
+    static func timeLeftText(until arrival: Date, now: Date) -> String {
+        let minutes = max(1, Int((arrival.timeIntervalSince(now) / 60).rounded(.up)))
+        if minutes < 60 { return "\(minutes) min left" }
+        let (h, m) = (minutes / 60, minutes % 60)
+        return m == 0 ? "\(h) hr left" : "\(h) hr \(m) min left"
+    }
+
     /// Arrival time to the whole minute, so seconds of drift don't count as a change.
     static func roundedArrival(minutesLeft: Int, now: Date) -> Date {
         let t = now.addingTimeInterval(Double(max(0, minutesLeft)) * 60).timeIntervalSinceReferenceDate
