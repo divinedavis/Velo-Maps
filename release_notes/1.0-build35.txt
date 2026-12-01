@@ -1,0 +1,1 @@
+The speed limit sign now says SPEED LIMIT above the number, like the sign on the road, instead of just LIMIT.

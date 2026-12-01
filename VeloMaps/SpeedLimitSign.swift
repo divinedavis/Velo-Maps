@@ -29,16 +29,21 @@ struct SpeedLimitView: View {
     }
 
     /// 1 — Clean white sign (owner's pick of five, 12/1): still reads as a road sign, without the
-    /// black border or the word SPEED. White in light and dark, like the sign on the street.
+    /// black border. SPEED over LIMIT like the sign on the street (owner, 12/1: "speed limit
+    /// instead of just limit"). White in light and dark.
     private func sign(_ limit: Int, scale: CGFloat) -> some View {
         VStack(spacing: -1 * scale) {
-            Text("LIMIT").scaledFont(8.5 * scale, .heavy).tracking(1 * scale)
-                .foregroundStyle(Color(red: 0.36, green: 0.38, blue: 0.42))
+            VStack(spacing: 0) {
+                Text("SPEED")
+                Text("LIMIT")
+            }
+            .scaledFont(8.5 * scale, .heavy).tracking(1 * scale)
+            .foregroundStyle(Color(red: 0.36, green: 0.38, blue: 0.42))
             Text("\(limit)").scaledFont(31 * scale, .heavy, .rounded).monospacedDigit()
                 .foregroundStyle(.black)
         }
-        .padding(.top, 2 * scale)
-        .frame(width: 52 * scale, height: 62 * scale)
+        .padding(.top, 3 * scale)
+        .frame(width: 52 * scale, height: 72 * scale)
         .background(.white, in: RoundedRectangle(cornerRadius: 14 * scale, style: .continuous))
         .shadow(color: .black.opacity(0.28), radius: 6, y: 3)
     }
@@ -86,7 +91,7 @@ struct SpeedLimitView: View {
     /// 5 — Chip: a compact glass capsule.
     private func chip(_ limit: Int) -> some View {
         HStack(spacing: 6) {
-            Text("LIMIT").scaledFont(10, .heavy).tracking(0.8).foregroundStyle(Color.primary.opacity(0.75))
+            Text("SPEED LIMIT").scaledFont(10, .heavy).tracking(0.8).foregroundStyle(Color.primary.opacity(0.75))
             Text("\(limit)").scaledFont(20, .bold, .rounded).monospacedDigit()
             Text("mph").scaledFont(11, .semibold).foregroundStyle(Color.primary.opacity(0.75))
         }
