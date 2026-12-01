@@ -36,29 +36,20 @@ struct NavLiveActivity: Widget {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        Label(context.attributes.destination, systemImage: "mappin.circle.fill")
-                            .font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Spacer(minLength: 8)
-                        if !s.arrived {
-                            // Never cut: the destination beside it gives way instead
-                            // ("Arrive 7:28 PM" lost its "M" to the corner, 11/30).
-                            Text("Arrive \(s.arrival, style: .time)").lineLimit(1).fixedSize()
-                        }
+                    // The arrival time alone (owner, 11/30, from his phone: "We don't need the
+                    // destination on here"). Never cut by the island's rounded corner.
+                    if !s.arrived {
+                        Text("Arrive \(s.arrival, style: .time)")
+                            .font(.subheadline).lineLimit(1).fixedSize()
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.horizontal, 10)
                     }
-                    .font(.subheadline)
-                    // Clear of the island's rounded corners on both sides.
-                    .padding(.horizontal, 10)
                 }
             } compactLeading: {
-                IslandWidth { limited in
-                    HStack(spacing: 4) {
-                        Image(systemName: s.icon).font(.system(size: 15, weight: .bold)).foregroundStyle(veloRed)
-                        if !limited {
-                            Text(s.title).font(.caption.weight(.semibold)).lineLimit(1).frame(maxWidth: 64, alignment: .leading)
-                        }
-                    }
-                }
+                // The turn arrow alone, then the distance on the other side (owner, 11/30: "the
+                // turning icon and the ft to turn"). The street beside it was cut to "Park Av…".
+                Image(systemName: s.icon).font(.system(size: 17, weight: .bold)).foregroundStyle(veloRed)
+                    .accessibilityLabel(s.instruction)
             } compactTrailing: {
                 IslandWidth { limited in
                     if s.arrived {

@@ -10,6 +10,18 @@ import Foundation
 struct VoiceCueTests {
     private func missing(_ line: VoiceLine) -> [String] { line.clips.filter { VoiceCues.url($0) == nil } }
 
+    /// The audio goes back to music or a video when a prompt ends, but never under a newer
+    /// prompt that has already started (owner, 11/30: the volume stayed low after a prompt).
+    @Test func theAudioIsHandedBackOnlyAfterTheNewestPrompt() {
+        var gate = VoiceSessionGate()
+        let first = gate.begin()
+        #expect(gate.shouldRelease(first), "one prompt, ended: hand the audio back")
+        let second = gate.begin()
+        #expect(!gate.shouldRelease(first), "the first prompt ending late must not cut the second")
+        #expect(gate.shouldRelease(second))
+        #expect(first != second)
+    }
+
     @Test func slugMatchesTheRenderScript() {
         #expect(VoiceCues.slug("Turn left onto W 96 St") == "cue-turn-left-onto-w-96-st")
         #expect(VoiceCues.slug("Your stop is next: Columbus Av / W 96 St") == "cue-your-stop-is-next-columbus-av-w-96-st")

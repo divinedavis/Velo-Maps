@@ -263,6 +263,46 @@ final class RideScreenUITests: XCTestCase {
         XCTAssertFalse(app.buttons["add-stop"].exists, "the card shuts first")
     }
 
+    /// Sliding the open card shut with the thumb on one of its buttons shuts the card and
+    /// presses nothing (owner, 11/30, with a recording: letting go opened Add Stop).
+    func testSlidingTheCardShutFromAButtonPressesNothing() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo", "drive", "-paused", "YES", "-expanded", "YES", "-resetSettings", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["add-stop"].waitForExistence(timeout: 10))
+
+        for id in ["add-stop", "share-trip", "report-incident", "voice-controls"] {
+            let button = app.buttons[id]
+            XCTAssertTrue(button.waitForExistence(timeout: 5), "\(id) should be on the open card")
+            let start = button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            // The lower rows sit close to the bottom of the screen: a 260 pt slide would end
+            // off it and never arrive. With less room the thumb flicks instead, as a hand does.
+            let room = app.frame.maxY - button.frame.midY - 24
+            if room >= 200 {
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 260)),
+                            withVelocity: .slow, thenHoldForDuration: 0.4)
+            } else {
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: max(40, room))),
+                            withVelocity: .fast, thenHoldForDuration: 0)
+            }
+
+            XCTAssertFalse(app.textFields["where-to"].waitForExistence(timeout: 1.5), "\(id): Add Stop must not open")
+            XCTAssertFalse(app.buttons["report-Police"].exists, "\(id): the report menu must not open")
+            XCTAssertFalse(app.otherElements["ActivityListView"].exists, "\(id): the share sheet must not open")
+            XCTAssertFalse(app.buttons["Voice On"].exists, "\(id): the voice menu must not open")
+            XCTAssertFalse(app.buttons["add-stop"].waitForExistence(timeout: 1), "\(id): the card should have shut")
+
+            // Open it again for the next button.
+            let next = app.staticTexts["next-stop"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            next.press(forDuration: 0.05, thenDragTo: next.withOffset(CGVector(dx: 0, dy: -260)),
+                       withVelocity: .slow, thenHoldForDuration: 0.4)
+        }
+        // A plain tap still works after all that.
+        XCTAssertTrue(app.buttons["add-stop"].waitForExistence(timeout: 5))
+        app.buttons["add-stop"].tap()
+        XCTAssertTrue(app.textFields["where-to"].waitForExistence(timeout: 5), "a tap that does not move still opens Add Stop")
+    }
+
     /// The walking screen's End returns to the ride.
     func testEndWalkReturnsToTheRide() {
         let app = XCUIApplication()

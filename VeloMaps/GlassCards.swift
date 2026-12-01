@@ -325,8 +325,12 @@ struct GlassHeroCard: View {
         .readableGlass(in: .rect(cornerRadius: 36))
         // Past either end the whole card gives a little, like a system sheet.
         .offset(y: shown < 0 ? -shown : (shown > panel ? panel - shown : 0))
-        // Simultaneous so the buttons and hold gesture inside the card don't swallow the swipe.
-        .simultaneousGesture(
+        // High priority: once the finger has moved 12 pt this is a swipe of the card, and the
+        // button under the thumb must not fire when it lets go (owner, 11/30, with a
+        // recording: sliding the card shut from "Add Stop" opened Add Stop). It was
+        // simultaneous, so the swipe moved the card AND the button took the tap. A touch
+        // that does not move is still the button's (or End ride's hold).
+        .highPriorityGesture(
             // Global, not the card's own space: the card moves with the finger, so
             // measured locally the finger hardly moves and the card stalls under it.
             DragGesture(minimumDistance: 12, coordinateSpace: .global)

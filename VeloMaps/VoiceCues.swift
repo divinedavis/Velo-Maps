@@ -113,9 +113,28 @@ enum VoiceService {
     }
 }
 
+/// When to hand the phone's audio back. A prompt lowers whatever else is playing (music, a
+/// video); the volume comes back only when this app lets go of the audio session, and it must
+/// not let go under a newer prompt that has already started.
+struct VoiceSessionGate {
+    private(set) var latest = 0
+
+    /// A new prompt: the ticket to pass back when its audio ends.
+    mutating func begin() -> Int {
+        latest += 1
+        return latest
+    }
+
+    /// True when the prompt that just ended is still the newest one.
+    func shouldRelease(_ ticket: Int) -> Bool { ticket == latest }
+}
+
 /// Spoken guidance, most consistent first: one whole sentence in Rene's voice (voice service);
 /// else the bundled Rene clips stitched (demo phrases, offline); else Apple's voice.
-/// Voice-prompt audio mode so it ducks music like other navigation apps.
+/// Voice-prompt audio mode so it ducks music like other navigation apps, and gives the audio
+/// back when the prompt ends: until 11/30 the session stayed active after the first prompt,
+/// so a video or music stayed quiet for the rest of the trip (owner: "the volume is reduced
+/// after the voice on the maps spoke").
 @MainActor
 final class Speaker {
     static let shared = Speaker()
@@ -123,7 +142,21 @@ final class Speaker {
     private var queue: AVQueuePlayer?
     private var player: AVAudioPlayer?
     private var configured = false
-    private var latest = 0
+    private var gate = VoiceSessionGate()
+    /// Keeps the players' end-of-audio hooks alive, each bound to its own prompt.
+    private var playerEnd: PlayerEnd?
+    private var queueEnd: [NSObjectProtocol] = []
+    private let speechEnd = SpeechEnd()
+    /// The newest prompt's ticket, readable off the main thread; `sessionLock` keeps
+    /// "a new prompt took the session" and "the old one lets go" from crossing.
+    private nonisolated(unsafe) static var liveTicket = 0
+    private nonisolated static let sessionLock = NSLock()
+    private nonisolated static let sessionQueue = DispatchQueue(label: "com.divinedavis.velomaps.voice-session")
+
+    private init() {
+        synth.delegate = speechEnd
+        speechEnd.onFinish = { [weak self] ticket in Task { @MainActor in self?.ended(ticket) } }
+    }
 
     func say(_ line: VoiceLine) {
         if !configured {
@@ -131,39 +164,91 @@ final class Speaker {
                 .playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
             configured = true
         }
-        try? AVAudioSession.sharedInstance().setActive(true)
-        latest += 1
-        let ticket = latest
+        let ticket = gate.begin()
+        Self.sessionLock.withLock {
+            Self.liveTicket = ticket
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }
         let text = VoiceCues.spokenText(line.fallback)
         Task {
             let data = await VoiceService.audio(for: text)
-            guard ticket == latest else { return }          // a newer prompt replaced this one
+            guard gate.shouldRelease(ticket) else { return }     // a newer prompt replaced this one
             if let data, let p = try? AVAudioPlayer(data: data) {
                 stopAll()
+                let end = PlayerEnd { [weak self] in Task { @MainActor in self?.ended(ticket) } }
+                p.delegate = end
+                playerEnd = end
                 player = p
-                p.play()
+                if !p.play() { ended(ticket) }
             } else {
-                fallback(line)
+                fallback(line, ticket: ticket)
             }
         }
     }
 
     private func stopAll() {
         player?.stop(); queue?.pause()
+        queueEnd.forEach(NotificationCenter.default.removeObserver)
+        queueEnd = []
         if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
     }
 
-    private func fallback(_ line: VoiceLine) {
+    private func fallback(_ line: VoiceLine, ticket: Int) {
         stopAll()
         let urls = line.clips.compactMap { VoiceCues.url($0) }
         if urls.count == line.clips.count, !urls.isEmpty {
-            let q = AVQueuePlayer(items: urls.map { AVPlayerItem(url: $0) })
+            let items = urls.map { AVPlayerItem(url: $0) }
+            let q = AVQueuePlayer(items: items)
             queue = q
+            // The last clip ending (or any clip failing) ends the prompt.
+            let done: (Notification) -> Void = { [weak self] _ in Task { @MainActor in self?.ended(ticket) } }
+            queueEnd = [NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: items.last, queue: .main, using: done)]
+                + items.map { NotificationCenter.default.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: $0, queue: .main, using: done) }
             q.play()
         } else {
             let u = AVSpeechUtterance(string: line.fallback)
             u.voice = AVSpeechSynthesisVoice(language: "en-US")
+            speechEnd.track(u, ticket: ticket)
             synth.speak(u)
         }
+    }
+
+    /// A prompt's audio ended. If nothing newer has started, let go of the audio session and
+    /// tell the other apps, so what they were playing returns to full volume. Off the main
+    /// thread: letting go can take a moment and the map is animating.
+    private func ended(_ ticket: Int) {
+        guard gate.shouldRelease(ticket) else { return }
+        Self.sessionQueue.async {
+            Self.sessionLock.withLock {
+                guard Self.liveTicket == ticket else { return }
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            }
+        }
+    }
+}
+
+/// AVAudioPlayer's end, for one prompt.
+private final class PlayerEnd: NSObject, AVAudioPlayerDelegate {
+    private let onEnd: () -> Void
+    init(_ onEnd: @escaping () -> Void) { self.onEnd = onEnd }
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) { onEnd() }
+    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) { onEnd() }
+}
+
+/// Apple's voice finishing, by prompt. A cancelled utterance was replaced by a newer prompt,
+/// so only a finished one reports.
+private final class SpeechEnd: NSObject, AVSpeechSynthesizerDelegate {
+    var onFinish: (Int) -> Void = { _ in }
+    private var tickets: [ObjectIdentifier: Int] = [:]
+    private let lock = NSLock()
+
+    func track(_ u: AVSpeechUtterance, ticket: Int) { lock.withLock { tickets[ObjectIdentifier(u)] = ticket } }
+
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
+        if let t = lock.withLock({ tickets.removeValue(forKey: ObjectIdentifier(u)) }) { onFinish(t) }
+    }
+
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
+        _ = lock.withLock { tickets.removeValue(forKey: ObjectIdentifier(u)) }
     }
 }

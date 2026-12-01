@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import CoreLocation
 
 @main
@@ -7,6 +8,10 @@ struct VeloMapsApp: App {
 
     init() {
         Metrics.shared.start()
+        // Closed from the app switcher mid-trip: the trip leaves the island with the app.
+        NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: nil) { _ in
+            NavActivityController.endAllBeforeTermination()
+        }
         // -resetSettings YES (UI tests): start from the default navigation settings.
         if UserDefaults.standard.bool(forKey: "resetSettings") {
             [SettingKey.voice, SettingKey.stopAlert, SettingKey.appearance, SettingKey.buildings, SettingKey.potholes,

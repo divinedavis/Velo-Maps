@@ -79,6 +79,20 @@ final class NavActivityController {
         Task { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 
+    /// The app is being closed (swiped away in the app switcher): take the trip off the
+    /// Lock Screen and out of the Dynamic Island before the process goes. iOS leaves a Live
+    /// Activity up when its app is closed (owner, 11/30, with a recording: "the Dynamic
+    /// Island doesn't get removed"). Called from willTerminate, which gives a few seconds
+    /// and no run loop afterwards, so this waits for the system to take the request.
+    nonisolated static func endAllBeforeTermination(timeout: TimeInterval = 2) {
+        let done = DispatchSemaphore(value: 0)
+        Task.detached(priority: .userInitiated) {
+            for a in Activity<NavActivityAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + timeout)
+    }
+
     /// Activities left over from a previous run of the app (it was closed mid-trip).
     static func endStale() {
         let stale = Activity<NavActivityAttributes>.activities     // taken now: a trip started later keeps its own

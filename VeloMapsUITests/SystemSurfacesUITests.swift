@@ -59,8 +59,11 @@ final class SystemSurfacesUITests: XCTestCase {
 
         // Expanded: a long press on the island (~32 pt down).
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.037)).press(forDuration: 1.2)
-        let expanded = onSpringboard("label CONTAINS '\(destination)'")
-        XCTAssertTrue(expanded.waitForExistence(timeout: 5), "the expanded island names the destination")
+        // The street to turn onto (its spoken label is the whole instruction); the
+        // destination is no longer on the island.
+        let expanded = onSpringboard("label CONTAINS 'West 72nd'")
+        XCTAssertTrue(expanded.waitForExistence(timeout: 5), "the expanded island names the street to turn onto")
+        XCTAssertFalse(onSpringboard("label CONTAINS '\(destination)'").exists, "the island leaves the destination out")
         shot("dynamic-island-expanded")
         XCUIDevice.shared.press(.home)
         sleep(1)
@@ -75,5 +78,33 @@ final class SystemSurfacesUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10), "the trip should be on the Lock Screen")
         shot("lock-screen")
         XCUIDevice.shared.press(.home)
+    }
+
+    /// Closing the app from the app switcher takes the trip out of the island with it (owner,
+    /// 11/30, with a recording: the island stayed after the app was swiped away).
+    func testClosingTheAppFromTheSwitcherRemovesTheTrip() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo", "drive", "-paused", "YES", "-progress", "0.25", "-demoLiveActivity", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["End ride"].waitForExistence(timeout: 30)
+                      || app.staticTexts["End ride"].waitForExistence(timeout: 5), "the demo ride should be up")
+        sleep(4)   // the activity starts 1.5 s after launch
+
+        // The app switcher: up from the bottom edge, and hold.
+        let bottom = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.997))
+        bottom.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)),
+                     withVelocity: .slow, thenHoldForDuration: 1.2)
+        sleep(1)
+        shot("app-switcher")
+        // Flick the app's card off the top.
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)),
+                   withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10), "the app should have been closed from the switcher")
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        shot("after-closing-the-app")
+        XCTAssertFalse(onSpringboard("label CONTAINS '300 ft' OR label CONTAINS 'West 72nd'").exists,
+                       "the trip should be gone from the Dynamic Island once the app is closed")
     }
 }

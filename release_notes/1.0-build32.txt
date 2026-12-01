@@ -1,0 +1,9 @@
+Sliding the trip card down with your thumb on one of its buttons (Add Stop, Share ETA, Report an Incident, Voice Controls) now just moves the card. It no longer presses the button when you let go.
+
+Music or a video playing in another app now comes back to full volume after each spoken direction. Before, it stayed quiet for the rest of the trip.
+
+The Dynamic Island is simpler. The small island shows only the turn arrow and the distance to the turn. Pressing and holding it shows the street, the distance and your arrival time, without the destination.
+
+Closing Velo Maps from the app switcher during a trip now removes the trip from the Dynamic Island and the Lock Screen.
+
+To check: play a video or music in another app, start a trip and listen for the volume to come back after a direction is spoken. Then open the trip card, put your thumb on Add Stop and slide down.
