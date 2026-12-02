@@ -56,6 +56,34 @@ final class HomeUITests: XCTestCase {
         XCTAssertEqual(dot.frame.midX, screen.midX, accuracy: 20)
     }
 
+    /// Pulled down to its smallest size, the sheet is only the search field: nothing from the
+    /// list poking out under it, and the field near the bottom with even margins (owner, 12/2).
+    func testSmallestSheetIsJustTheSearchField() {
+        let app = launch()
+        let field = app.textFields["where-to"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["place-home"].waitForExistence(timeout: 5), "half sheet shows Places")
+        let screen = app.windows.firstMatch.frame
+        // Drag from the grabber, just above the field, to the bottom of the screen.
+        let grab = field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -0.45))
+        grab.press(forDuration: 0.1, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)))
+        let low = NSPredicate { _, _ in field.frame.maxY > screen.height - 70 }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: low, object: nil)], timeout: 5), .completed,
+                       "sheet did not drop to its smallest size (field maxY \(field.frame.maxY))")
+        XCTAssertTrue(field.isHittable)
+        let gone = NSPredicate(format: "exists == false OR hittable == false")
+        expectation(for: gone, evaluatedWith: app.buttons["place-home"])
+        waitForExpectations(timeout: 3)
+        // The map's "Legal" link moves up with the sheet instead of hiding under it.
+        let legal = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Legal")).firstMatch
+        if legal.exists {
+            XCTAssertLessThan(legal.frame.maxY, field.frame.minY - 12, "Legal (\(legal.frame)) under the sheet (field \(field.frame))")
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "smallest-sheet"; shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     func testPlacesRowRoutesHome() {
         let app = launch(["-demoPlaces", "YES"])
         let home = app.buttons["place-home"]

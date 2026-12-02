@@ -277,7 +277,11 @@ struct HomeView: View {
     @AppStorage(SettingKey.mapMode) private var mapMode = MapMode.explore.rawValue
     @AppStorage(SettingKey.traffic) private var traffic = false
 
-    static let peek = PresentationDetent.height(96)
+    /// Smallest sheet: just the search field, the same margin on every side (owner, 12/2: "more
+    /// clean and flush"; at 96 pt the field sat low and the top of "Places" peeked out under it).
+    static let peekHeight: CGFloat = 46 + 2 * peekMargin
+    static let peekMargin: CGFloat = 12
+    static let peek = PresentationDetent.height(peekHeight)
     static let half = PresentationDetent.fraction(0.45)
 
     init(model: AppModel) {
@@ -336,7 +340,12 @@ struct HomeView: View {
             .safeAreaPadding(.bottom, mapBottomPadding(detent))
             .ignoresSafeArea()
             // Full screen; safeAreaInsets here are the ones it ignores (the status bar on top).
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { mapSize = $0 }
+            // The proxy's size stops at the safe area even here; add the insets back so this
+            // is the whole screen the map covers (12/2: 778 pt, not 874, put the sheet maths off).
+            .onGeometryChange(for: CGSize.self) { g in
+                CGSize(width: g.size.width + g.safeAreaInsets.leading + g.safeAreaInsets.trailing,
+                       height: g.size.height + g.safeAreaInsets.top + g.safeAreaInsets.bottom)
+            } action: { mapSize = $0 }
             .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
 
             mapButtons.padding(.trailing, 12).padding(.top, 6)
@@ -346,7 +355,9 @@ struct HomeView: View {
                 .dynamicTypeSize(...maxTextSize)   // sheets don't reliably inherit the app's cap
                 .presentationDetents([Self.peek, Self.half, .large], selection: $detent)
                 .presentationBackgroundInteraction(.enabled(upThrough: Self.half))
-                .presentationDragIndicator(.visible)
+                // The grabber sat between the sheet's edge and the field; at the smallest size
+                // the sheet is only the field (it still drags up).
+                .presentationDragIndicator(sheetShown > Self.peekHeight + 24 ? .visible : .hidden)
                 .interactiveDismissDisabled()
                 .sheet(isPresented: $showModes) {
                     MapModesSheet(mode: $mapMode, traffic: $traffic)
@@ -412,8 +423,15 @@ struct HomeView: View {
 
     /// Height of the sheet at `detent` on this screen.
     private func sheetHeight(_ d: PresentationDetent) -> CGFloat {
-        d == Self.peek ? 96 : d == Self.half ? mapSize.height * 0.45 : mapSize.height
+        d == Self.peek ? peekCovers : d == Self.half ? mapSize.height * 0.45 : mapSize.height
     }
+
+    /// How much of the map the smallest sheet hides. iOS floats it above the bottom edge, so
+    /// it covers more than its own height: measured when it settles there (else a guess).
+    private var peekCovers: CGFloat { measuredPeek ?? Self.peekHeight + 28 }
+    @State private var measuredPeek: CGFloat?
+    /// How tall the sheet is on screen right now (live while it's dragged).
+    @State private var sheetShown: CGFloat = 0
 
     /// The bottom of the map the sheet hides, given to the map as safe area so its centre is
     /// the middle of what's showing. The full-screen sheet counts as half: nothing shows then.
@@ -481,8 +499,26 @@ struct HomeView: View {
     // MARK: Sheet
 
     private var sheet: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        // At the smallest size only the field shows, centred with even margins; the list
+        // fades in as the sheet is pulled up, instead of its first line poking out.
+        let compact = sheetShown <= Self.peekHeight + 24
+        return VStack(alignment: .leading, spacing: 12) {
             searchBar
+            if !compact { sheetList.transition(.opacity) }
+        }
+        .padding(.top, compact ? Self.peekMargin : 18)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .animation(.easeOut(duration: 0.18), value: compact)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { f in
+            sheetShown = f.height
+            if detent == Self.peek, mapSize.height > 0, f.height <= Self.peekHeight + 24 {
+                let covers = min(max(mapSize.height - f.minY, Self.peekHeight), Self.peekHeight + 60)
+                if measuredPeek.map({ abs($0 - covers) > 1 }) ?? true { measuredPeek = covers }
+            }
+        }
+    }
+
+    private var sheetList: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let error {
@@ -527,8 +563,6 @@ struct HomeView: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
-        }
-        .padding(.top, 18)
     }
 
     private var searchBar: some View {
@@ -541,7 +575,7 @@ struct HomeView: View {
                     .accessibilityIdentifier("cancel-search")
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, sheetShown <= Self.peekHeight + 24 ? Self.peekMargin : 18)
     }
 
     private var results: some View {

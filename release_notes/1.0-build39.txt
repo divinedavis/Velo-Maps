@@ -1,0 +1,1 @@
+When you pull the home sheet all the way down, it is now just the search bar, with an even margin on every side. Nothing from the list underneath peeks out any more, and the Apple Maps legal link sits above the sheet instead of under it.
