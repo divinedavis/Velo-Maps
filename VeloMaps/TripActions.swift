@@ -1,13 +1,13 @@
 import SwiftUI
 import MapKit
 
-/// What swiping the driving card up shows (owner, 11/28, from Apple Maps): four large buttons
-/// — Add Stop, Share ETA, Report an Incident, Voice Controls. The map settings that used to
-/// live here moved to the Map Modes sheet on the home screen.
+/// What swiping the driving card up shows (owner, 11/28, from Apple Maps): large buttons
+/// — Add Stop, Share ETA, Voice Controls. The map settings that used to live here moved to
+/// the Map Modes sheet on the home screen. Report an Incident left on 12/2 (owner): the "+"
+/// on the map already opens the same menu.
 struct TripActions: View {
     @ObservedObject var trip: Trip
     let onAddStop: () -> Void
-    let onReport: () -> Void
     @AppStorage(SettingKey.voice) private var voice = true
 
     var body: some View {
@@ -28,22 +28,16 @@ struct TripActions: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("share-trip")
                 divider
-                Button(action: onReport) {
-                    ActionRow(icon: "exclamationmark.bubble.fill", tint: Color.tripRed(.light), title: "Report an Incident")
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("report-incident")
-                divider
-                Menu {
-                    Picker("Voice", selection: $voice) {
-                        Label("Voice On", systemImage: "speaker.wave.2.fill").tag(true)
-                        Label("No Voice", systemImage: "speaker.slash.fill").tag(false)
-                    }
-                } label: {
+                // One tap turns the voice off or on (owner, 12/2: "it should toggle off and on.
+                // Not give me a second button to click"). It was a menu with two choices.
+                Button { voice.toggle() } label: {
                     ActionRow(icon: voice ? "speaker.wave.2.fill" : "speaker.slash.fill", tint: .gray,
                               title: "Voice Controls", detail: voice ? "On" : "Off")
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Voice Controls")
+                .accessibilityValue(voice ? "On" : "Off")
+                .accessibilityHint(voice ? "Turns spoken directions off" : "Turns spoken directions on")
                 .accessibilityIdentifier("voice-controls")
             }
             // Solid, not see-through glass: the audit measured this text against the red route

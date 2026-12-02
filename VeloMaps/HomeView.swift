@@ -283,10 +283,8 @@ struct HomeView: View {
             Map(position: $camera) {
                 if let fix = location.fix {
                     Annotation("You", coordinate: fix.coordinate) {
-                        Circle().fill(.blue).frame(width: 18, height: 18)
-                            .overlay(Circle().stroke(.white, lineWidth: 3)).shadow(radius: 3)
-                            .accessibilityLabel("Your location")
-                            .accessibilityIdentifier("you-dot")
+                        // `-dotStyle` picks the look (HomeStyles); 0 is the blue dot.
+                        YouDot(style: HomeStyle.dot)
                     }
                 }
                 // Every NYC street closure on now, and the ones the route goes around: yellow.
@@ -547,39 +545,47 @@ struct HomeView: View {
         }
     }
 
-    // Places: Home, Work, saved spots, then "Add".
+    // Places: Home, Work, saved spots, then "Add". `-placeStyle` picks the buttons' look
+    // (HomeStyles); 0 is the row of circles.
     private var placesSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let style = HomeStyle.place
+        return VStack(alignment: .leading, spacing: 10) {
             Text("Places").scaledFont(20, .bold).accessibilityAddTraits(.isHeader)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 14) {
-                    placeTile(places.home, kind: .home)
-                    placeTile(places.work, kind: .work)
-                    ForEach(places.pinned) { placeTile($0, kind: .pinned) }
+            switch HomeStyle.layout(style) {
+            case .list:
+                VStack(spacing: 0) {
+                    placeTile(places.home, kind: .home, style: style)
+                    Divider().padding(.leading, 48)
+                    placeTile(places.work, kind: .work, style: style)
+                    ForEach(places.pinned) { p in
+                        Divider().padding(.leading, 48)
+                        placeTile(p, kind: .pinned, style: style)
+                    }
                 }
+            case let layout:
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: layout == .row ? 14 : 10) {
+                        placeTile(places.home, kind: .home, style: style)
+                        placeTile(places.work, kind: .work, style: style)
+                        ForEach(places.pinned) { placeTile($0, kind: .pinned, style: style) }
+                    }
+                    // Room for a glow or glass edge: a scroll view clips at its bounds.
+                    .padding(.vertical, layout == .row ? 0 : 2)
+                }
+                .scrollClipDisabled()
             }
         }
     }
 
-    private func placeTile(_ place: SavedPlace?, kind: SavedPlace.Kind) -> some View {
+    private func placeTile(_ place: SavedPlace?, kind: SavedPlace.Kind, style: Int = 0) -> some View {
         let name = kind == .home ? "Home" : kind == .work ? "Work" : place?.name ?? ""
         let detail = place.map { p in etas[p.id].map(PlaceETA.text) ?? distanceText(to: p) } ?? "Add"
         return Button {
             if let place { Task { await route(to: place) } } else { startPicking(kind) }
         } label: {
-            VStack(spacing: 6) {
-                Image(systemName: kind == .home ? "house.fill" : kind == .work ? "briefcase.fill" : "mappin")
-                    .scaledFont(24, .semibold).foregroundStyle(.white)
-                    .frame(width: 62, height: 62)
-                    .background(place == nil ? Color.gray : tint(forKind: kind), in: Circle())
-                // No line limits: the accessibility audit reports one-line text as clipped.
-                Text(name).scaledFont(13, .semibold).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(detail).scaledFont(12).foregroundStyle(Color.primary.opacity(0.7)).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(width: 84)
-            .contentShape(Rectangle())
+            PlaceTileLabel(style: style, icon: kind == .home ? "house.fill" : kind == .work ? "briefcase.fill" : "mappin",
+                           name: name, detail: detail, tint: tint(forKind: kind), empty: place == nil)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .contextMenu {

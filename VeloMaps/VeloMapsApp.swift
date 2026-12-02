@@ -103,15 +103,6 @@ struct RideScreen: View {
         }
     }
 
-    /// Report an Incident (trip options): shut the card, then open the "+" menu above it.
-    private func reportFromCard() {
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { trip.cardExpanded = false }
-        Task {
-            try? await Task.sleep(for: .seconds(0.35))
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) { showReportMenu = true }
-        }
-    }
-
     private var walkScreen: some View {
         ZStack {
             WalkMapView(walk: walk, style: scheme.uiStyle).ignoresSafeArea()
@@ -247,7 +238,7 @@ struct RideScreen: View {
         case 1: GlassSheetCard(trip: trip)
         case 2: GlassPillCard(trip: trip)
         case 3: GlassClusterCard(trip: trip)
-        case 4: GlassHeroCard(trip: trip, onAddStop: { showAddStop = true }, onReport: reportFromCard)
+        case 4: GlassHeroCard(trip: trip, onAddStop: { showAddStop = true })
         case 5: GlassActivityCard(trip: trip)
         default: TripCard(trip: trip)
         }

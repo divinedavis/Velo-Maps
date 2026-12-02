@@ -227,13 +227,12 @@ struct GlassClusterCard: View {
     }
 }
 
-// MARK: 4 — Hero: giant ETA, next stop, red glass end button. Swipe up for Add Stop, Share ETA,
-// Report an Incident and Voice Controls (TripActions).
+// MARK: 4 — Hero: giant ETA, next stop, red glass end button. Swipe up for Add Stop, Share ETA
+// and Voice Controls (TripActions).
 
 struct GlassHeroCard: View {
     @ObservedObject var trip: Trip
     var onAddStop: () -> Void = {}
-    var onReport: () -> Void = {}
     @Environment(\.colorScheme) private var scheme
     /// Finger travel since the drag began (negative = up), and whether one is under way.
     @State private var dragY: CGFloat = 0
@@ -306,7 +305,7 @@ struct GlassHeroCard: View {
             // (the height is kept after that) and revealed under the finger,
             // clipped to `shown`; only interactive once open.
             if panelInTree {
-                TripActions(trip: trip, onAddStop: onAddStop, onReport: onReport)
+                TripActions(trip: trip, onAddStop: onAddStop)
                     .padding(.top, 14)
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panel = $0 }

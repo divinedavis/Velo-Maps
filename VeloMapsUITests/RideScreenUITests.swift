@@ -67,8 +67,9 @@ final class RideScreenUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start walking"].exists)
     }
 
-    /// Swiping the ride card up shows Apple Maps' four large buttons (owner, 11/28).
-    func testSwipeUpCardShowsTheFourTripButtons() {
+    /// Swiping the ride card up shows the large trip buttons (owner, 11/28, from Apple Maps;
+    /// Report an Incident left on 12/2, the "+" on the map does that).
+    func testSwipeUpCardShowsTheTripButtons() {
         let app = XCUIApplication()
         app.launchArguments += ["-demo", "bus", "-paused", "YES"]
         app.launch()
@@ -80,9 +81,10 @@ final class RideScreenUITests: XCTestCase {
         let start = next.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)))
         XCTAssertTrue(app.buttons["add-stop"].waitForExistence(timeout: 3))
-        for id in ["share-trip", "report-incident", "voice-controls"] {
+        for id in ["share-trip", "voice-controls"] {
             XCTAssertTrue(app.descendants(matching: .any)[id].exists, "\(id) missing")
         }
+        XCTAssertFalse(app.buttons["report-incident"].exists, "Report an Incident left the card")
         XCTAssertFalse(app.switches["setting-potholes"].exists, "the map settings moved to Map Modes")
     }
 
@@ -245,8 +247,7 @@ final class RideScreenUITests: XCTestCase {
     }
 
     /// Add Stop opens a search for a stop; in the scripted demo it says stops need a real drive.
-    /// Report an Incident shuts the card and opens the report menu.
-    func testAddStopAndReportFromTheCard() {
+    func testAddStopFromTheCard() {
         let app = XCUIApplication()
         app.launchArguments += ["-demo", "drive", "-paused", "YES", "-expanded", "YES"]
         app.launch()
@@ -257,10 +258,25 @@ final class RideScreenUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertEqual(field.placeholderValue, "Search for a stop")
         app.buttons["close-add-stop"].tap()
-        XCTAssertTrue(app.buttons["report-incident"].waitForExistence(timeout: 5))
-        app.buttons["report-incident"].tap()
-        XCTAssertTrue(app.buttons["report-Police"].waitForExistence(timeout: 5), "the report menu should open")
-        XCTAssertFalse(app.buttons["add-stop"].exists, "the card shuts first")
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "closing the search leaves the card open")
+    }
+
+    /// One tap on Voice Controls turns the voice off, the next turns it back on: no menu,
+    /// no second button (owner, 12/2).
+    func testVoiceControlsTogglesWithOneTap() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo", "drive", "-paused", "YES", "-expanded", "YES", "-resetSettings", "YES"]
+        app.launch()
+        let voice = app.buttons["voice-controls"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 10))
+        XCTAssertEqual(voice.value as? String, "On")
+        voice.tap()
+        XCTAssertEqual(voice.value as? String, "Off", "one tap turns the voice off")
+        XCTAssertFalse(app.buttons["Voice On"].exists, "no menu opens")
+        XCTAssertFalse(app.buttons["No Voice"].exists, "no menu opens")
+        XCTAssertTrue(app.buttons["add-stop"].exists, "the card stays open")
+        voice.tap()
+        XCTAssertEqual(voice.value as? String, "On", "the next tap turns it back on")
     }
 
     /// Sliding the open card shut with the thumb on one of its buttons shuts the card and
@@ -271,7 +287,7 @@ final class RideScreenUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["add-stop"].waitForExistence(timeout: 10))
 
-        for id in ["add-stop", "share-trip", "report-incident", "voice-controls"] {
+        for id in ["add-stop", "share-trip", "voice-controls"] {
             let button = app.buttons[id]
             XCTAssertTrue(button.waitForExistence(timeout: 5), "\(id) should be on the open card")
             let start = button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -289,7 +305,6 @@ final class RideScreenUITests: XCTestCase {
             XCTAssertFalse(app.textFields["where-to"].waitForExistence(timeout: 1.5), "\(id): Add Stop must not open")
             XCTAssertFalse(app.buttons["report-Police"].exists, "\(id): the report menu must not open")
             XCTAssertFalse(app.otherElements["ActivityListView"].exists, "\(id): the share sheet must not open")
-            XCTAssertFalse(app.buttons["Voice On"].exists, "\(id): the voice menu must not open")
             XCTAssertFalse(app.buttons["add-stop"].waitForExistence(timeout: 1), "\(id): the card should have shut")
 
             // Open it again for the next button.
@@ -299,6 +314,7 @@ final class RideScreenUITests: XCTestCase {
         }
         // A plain tap still works after all that.
         XCTAssertTrue(app.buttons["add-stop"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["voice-controls"].value as? String, "On", "sliding from Voice Controls must not switch it")
         app.buttons["add-stop"].tap()
         XCTAssertTrue(app.textFields["where-to"].waitForExistence(timeout: 5), "a tap that does not move still opens Add Stop")
     }

@@ -67,6 +67,23 @@ final class HomeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["save-place"].exists)
     }
 
+    /// The Places buttons and the location mark can be drawn other ways (`-placeStyle`,
+    /// `-dotStyle`: looks the owner is choosing between, 12/2). Whatever the look, every
+    /// button is there to tap and the mark is on the map. One style per layout.
+    func testPlacesButtonsWorkInEveryLayout() {
+        for (place, dot) in [("3", "2"), ("7", "7"), ("9", "5")] {
+            let app = launch(["-demoPlaces", "YES", "-placeStyle", place, "-dotStyle", dot])
+            let home = app.buttons["place-home"]
+            XCTAssertTrue(home.waitForExistence(timeout: 10), "style \(place): no Home button")
+            XCTAssertTrue(home.isHittable, "style \(place): Home cannot be tapped")
+            XCTAssertTrue(app.buttons["place-work"].isHittable, "style \(place): Work cannot be tapped")
+            XCTAssertTrue(app.buttons["place-pinned"].exists, "style \(place): no saved place")
+            XCTAssertGreaterThanOrEqual(home.frame.height, 44, "style \(place): too small to tap")
+            XCTAssertTrue(app.descendants(matching: .any)["you-dot"].waitForExistence(timeout: 10), "dot style \(dot): no location mark")
+            app.terminate()
+        }
+    }
+
     func testSettingHomeFromSearch() {
         let app = launch()
         let home = app.buttons["place-home"]

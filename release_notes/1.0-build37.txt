@@ -1,0 +1,5 @@
+Voice Controls on the drive card is now one tap. Tapping it turns the spoken directions off, and tapping it again turns them back on. Before, it opened a small menu and you had to pick a second button.
+
+Report an Incident is gone from the drive card. The plus button on the map still reports a pothole, police, an accident or a closed road, so nothing is lost.
+
+To test: start a drive, swipe the card up and tap Voice Controls. It should flip between On and Off right away, and the card should show three buttons: Add Stop, Share ETA and Voice Controls.
