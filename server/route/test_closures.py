@@ -168,6 +168,7 @@ class Proxy(unittest.TestCase):
     def setUp(self):
         self.calls = []
         self.vias = []
+        self.hints = []
         self.answers = []
         self.saved = (vr.directions, vr.MAPBOX, vr.FEED.now_active, vr.STATE)
         vr.MAPBOX = "pk.test"
@@ -175,9 +176,10 @@ class Proxy(unittest.TestCase):
         found = c.closures_from_events([event("6 AVENUE between WEST 30 STREET and WEST 35 STREET")], grid())
         vr.FEED.now_active = lambda: found
 
-        def fake(a, b, bearing=None, clear=None, points=(), via=None):
+        def fake(a, b, bearing=None, clear=None, points=(), via=None, facing=None):
             self.calls.append(list(points))
             self.vias.append(via)
+            self.hints.append((bearing, facing))
             answer = self.answers.pop(0)
             if isinstance(answer, Exception):
                 raise answer
@@ -282,7 +284,7 @@ class Proxy(unittest.TestCase):
             sent = set(self.calls[-1])
             missing = next(p for p in pts80 if p not in sent)
             return mapbox([(missing[0], missing[1] - 0.001), (missing[0], missing[1] + 0.001)])
-        def fake(a_, b_, bearing=None, clear=None, points=(), via=None):
+        def fake(a_, b_, bearing=None, clear=None, points=(), via=None, facing=None):
             self.calls.append(list(points))
             first["calls"] += 1
             return answer() if first["calls"] == 1 else mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])
@@ -292,6 +294,51 @@ class Proxy(unittest.TestCase):
         self.assertEqual(len(self.calls[1]), 50)
         self.assertTrue(set(self.calls[1]) - set(self.calls[0]))      # the missed block went in
         self.assertEqual(out["velo_closures"][0]["name"], "Big Parade")
+
+    def test_a_parked_cars_facing_is_loose_and_local(self):
+        seen = []
+
+        class Answer:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return b"{}"
+        saved = vr.urllib.request.urlopen
+        vr.urllib.request.urlopen = lambda req, timeout: (seen.append(req.full_url), Answer())[1]
+        try:
+            self.saved[0]((40.7, -74.0), (40.8, -73.9), facing=270)
+            self.saved[0]((40.7, -74.0), (40.8, -73.9), via=(40.75, -73.95), facing=270)
+            self.saved[0]((40.7, -74.0), (40.8, -73.9), 90, 50, facing=270)
+        finally:
+            vr.urllib.request.urlopen = saved
+        self.assertIn("bearings=270%2C90%3B&", seen[0])          # ±90°: which way along the street
+        self.assertTrue(seen[0].endswith("radiuses=30%3Bunlimited"))        # only a road within 30 m
+        self.assertNotIn("avoid_maneuver_radius", seen[0])       # the first corner may be the turn
+        self.assertIn("bearings=270%2C90%3B%3B&", seen[1])
+        self.assertTrue(seen[1].endswith("radiuses=30%3Bunlimited%3Bunlimited"))
+        self.assertIn("bearings=90%2C45%3B&", seen[2])            # a moving car's bearing wins
+        self.assertNotIn("radiuses", seen[2])
+
+    def test_facing_is_validated_and_a_bearing_wins(self):
+        route = lambda: mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])
+        self.answers = [route(), route(), route()]
+        self.get(self.crosstown + "&facing=270")
+        self.get(self.crosstown + "&facing=360")
+        self.get(self.crosstown + "&bearing=90&clear=50&facing=270")
+        self.assertEqual(self.hints, [(None, 270), (None, None), (90, None)])
+
+    def test_no_road_that_way_drops_the_facing_first(self):
+        # A one-way street the other way (or a fix 40 m off): Mapbox finds no segment, so the
+        # street's own direction decides, with the closures still avoided.
+        self.answers = [json.dumps({"code": "NoSegment", "routes": []}).encode(),
+                        mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
+        self.get(self.crosstown + "&facing=270")
+        self.assertEqual(self.hints, [(None, 270), (None, None)])
+        self.assertEqual([len(p) for p in self.calls], [5, 5])
+        err = urllib.error.HTTPError("u", 422, "x", {}, None)
+        self.hints, self.calls = [], []
+        self.answers = [err, mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
+        self.get(self.crosstown + "&facing=270")
+        self.assertEqual(self.hints, [(None, 270), (None, None)])
 
     def test_three_mapbox_tries_at_most(self):
         err = urllib.error.HTTPError("u", 422, "x", {}, None)

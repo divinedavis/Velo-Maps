@@ -3,13 +3,20 @@
 driving-traffic profile (owner, 11/9: route with traffic, ask for 2 alternatives per route,
 keep checking for a faster route while driving). The Mapbox token never leaves this server.
 
-GET /route?from=<lat>,<lon>&to=<lat>,<lon>[&via=<lat>,<lon>][&bearing=<0-359>&clear=<1-200>][&avoid=<lat>,<lon>;…]
+GET /route?from=<lat>,<lon>&to=<lat>,<lon>[&via=<lat>,<lon>][&bearing=<0-359>&clear=<1-200>][&facing=<0-359>][&avoid=<lat>,<lon>;…]
     header X-Velo-App: <APP_TOKEN>
     → Mapbox Directions JSON (OSRM-style: routes[], legs[].steps[] with lanes, exits and
       sign destinations), plus "velo_closures" when NYC street closures were avoided.
     bearing/clear (a car already moving: reroutes, faster-route checks): start the route in
     the direction of travel (±45°) with no significant maneuver in the first `clear` metres,
     so it can't begin with a U-turn. If Mapbox finds no road that way, asked again without.
+    facing (a parked car, owner 12/2: maps can't tell which way you face at the start): the
+    app's best guess (where it parked, the phone's compass and mount). Looser than a moving
+    car's bearing — ±90°, so it only picks which way along the street, and only a road within
+    30 m may match — and no maneuver-free distance (the first corner may be the turn). A
+    one-way street the guess disagrees with has no matching road, so Mapbox says NoSegment
+    and it is asked again without: the street's direction always wins over the guess. A
+    bearing, when sent, wins over facing.
     Every request excludes ferries and unpaved roads. Only these named, validated values are
     passed on — the phone can't send arbitrary Mapbox parameters.
     Street closures (owner, 11/28: reroute around the parade): NYC permitted events that close
@@ -86,7 +93,11 @@ def avoid_points(value):
     return [p for p in pts if p]
 
 
-def directions(a, b, bearing=None, clear=None, points=(), via=None):
+FACING_TOLERANCE = 90      # ± degrees: which way along the street, not an exact heading
+FACING_RADIUS = 30         # metres: only the road the car is on, not one a block away
+
+
+def directions(a, b, bearing=None, clear=None, points=(), via=None, facing=None):
     stops = [a] + ([via] if via else []) + [b]
     coords = ";".join(f"{p[1]:.6f},{p[0]:.6f}" for p in stops)
     exclude = "ferry,unpaved" + "".join(f",point({p[1]:.6f} {p[0]:.6f})" for p in points)
@@ -95,6 +106,9 @@ def directions(a, b, bearing=None, clear=None, points=(), via=None):
     if bearing is not None:
         q["bearings"] = f"{bearing},45" + ";" * (len(stops) - 1)    # the start only
         q["avoid_maneuver_radius"] = str(clear or 50)
+    elif facing is not None:
+        q["bearings"] = f"{facing},{FACING_TOLERANCE}" + ";" * (len(stops) - 1)
+        q["radiuses"] = f"{FACING_RADIUS}" + ";unlimited" * (len(stops) - 1)
     req = urllib.request.Request(f"https://api.mapbox.com/directions/v5/mapbox/driving-traffic/{coords}?{urlencode(q, quote_via=quote)}",
                                  headers={"User-Agent": "velomaps-route/1.0"})
     with urllib.request.urlopen(req, timeout=12) as r:
@@ -172,38 +186,41 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(503, b"traffic routing not configured")
         bearing = whole((q.get("bearing") or [""])[0], 0, 359)
         clear = whole((q.get("clear") or [""])[0], 1, 200)
+        facing = None if bearing is not None else whole((q.get("facing") or [""])[0], 0, 359)
         reported = avoid_points((q.get("avoid") or [""])[0])
         # Every closed block near the trip, nearest the straight line first; Mapbox takes 50.
         # (The stop is left out of the corridor: a street fair at the stop is the rider's call.)
         nearby, touched = closures.pick(FEED.now_active(), a, b, extra=reported, limit=10_000)
         points, unsent = nearby[:closures.MAX_POINTS], nearby[closures.MAX_POINTS:]
-        # With a heading first; if Mapbox has no road that way (GPS course off, parking lot),
-        # once more without. With closures first; if Mapbox finds no route around them, once
+        # With a heading (or a parked car's facing) first; if Mapbox has no road that way (GPS
+        # course off, parking lot, a one-way street the other way), once more without. With closures first; if Mapbox finds no route around them, once
         # more without. If every route uses a closed block that didn't fit in the 50, once
         # more with those blocks in. Each try is one request from the budget (at most 3).
-        tries, spent, refined = [(bearing, points)], 0, False
+        tries, spent, refined = [(bearing, facing, points)], 0, False
         while tries and spent < 3:
-            heading, pts = tries.pop(0)
+            heading, face, pts = tries.pop(0)
             spent += 1
             if not spend():
                 return self.send(429, b"daily routing budget reached")
             try:
-                body = directions(a, b, heading, clear, pts, via)
+                body = directions(a, b, heading, clear, pts, via, facing=face)
             except urllib.error.HTTPError as e:
                 print(f"mapbox error: HTTP {e.code}", flush=True)       # never the URL (token)
-                if e.code == 422 and heading is not None:
-                    tries = [(None, pts)]
+                if e.code == 422 and (heading is not None or face is not None):
+                    tries = [(None, None, pts)]
                     continue
                 if e.code == 422 and pts:
-                    tries = [(None, [])]
+                    tries = [(None, None, [])]
                     continue
                 return self.send(502)
             except (urllib.error.URLError, TimeoutError) as e:
                 print(f"mapbox unreachable: {type(e).__name__}", flush=True)
                 return self.send(502)
             if not ok(body):
-                if pts:
-                    tries = [(heading, [])]
+                if face is not None:                # NoSegment: no road that way within 30 m
+                    tries = [(None, None, pts)]
+                elif pts:
+                    tries = [(heading, None, [])]
                 continue
             if not pts:
                 return self.send(200, body, "application/json")
@@ -211,8 +228,8 @@ class Handler(BaseHTTPRequestHandler):
             if missed and not refined and spent < 3:
                 refined = True
                 keep = reported + missed
-                tries = [(heading, keep + [p for p in pts if p not in keep][:closures.MAX_POINTS - len(keep)])]
-                unsent = [p for p in nearby if p not in tries[0][1]]
+                tries = [(heading, face, keep + [p for p in pts if p not in keep][:closures.MAX_POINTS - len(keep)])]
+                unsent = [p for p in nearby if p not in tries[0][2]]
                 fallback = body
                 continue
             return self.send(200, around(body, nearby, touched), "application/json")

@@ -98,10 +98,13 @@ struct RoutingTests {
     }
 
     /// Reroutes from a moving car say which way it is heading, so the new route can't begin
-    /// with a U-turn. Stopped, or no GPS course: nothing is sent.
+    /// with a U-turn. Slower than walking (owner, 12/2), no GPS course, or a course the GPS
+    /// is more than 45° unsure of: nothing is sent.
     @Test func aMovingCarSendsItsHeading() throws {
         #expect(Router.Moving(course: -1, speed: 10) == nil)
         #expect(Router.Moving(course: 90, speed: 1) == nil)
+        #expect(Router.Moving(course: 90, speed: 10, courseAccuracy: 60) == nil)
+        #expect(Router.Moving(course: 90, speed: 1.5)?.clear == 20, "barely rolling: the corner ahead may be the turn")
         let city = try #require(Router.Moving(course: 359.6, speed: 8))
         #expect(city.bearing == 0 && city.clear == 50)
         #expect(Router.Moving(course: 181.2, speed: 20)?.clear == 100)

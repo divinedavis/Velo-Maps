@@ -1,0 +1,7 @@
+Starting a drive from a parked car now begins the right way down the street. Before, the first route could start with "make a U-turn" because GPS can't tell which way a car faces until it moves.
+
+Velo now remembers which way you were driving when you parked. If you start again near that spot, it assumes the car still faces that way. It also uses the phone's compass, measured out of the back of the phone when it stands in a mount or your hand, or out of the top when it lies flat. While you drive, it learns how your phone sits in its mount, so the next start is more accurate. One-way streets always win over the guess.
+
+As soon as you are moving at walking speed, the GPS direction takes over. Backing out of a space doesn't count as the way you are going.
+
+To test: park, close the app, come back and start a trip to somewhere behind you and somewhere ahead. The first instruction should match the way the car faces.

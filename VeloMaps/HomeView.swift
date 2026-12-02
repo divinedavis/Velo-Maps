@@ -9,6 +9,8 @@ final class AppModel: ObservableObject {
     let location = LocationService()
     let walk = Walk()
     let places = PlacesStore()
+    /// Which way the car faces when a trip starts parked (owner, 12/2).
+    let startDirection = StartDirectionService()
     @Published var trip: Trip?
     /// `-demo bus|drive`: the scripted demo ride (UI tests, previews). Riders never see it.
     let isDemo: Bool
@@ -55,6 +57,17 @@ final class AppModel: ObservableObject {
         if isDemo { trip = Trip(defaults: .standard) }
         places.onChange = { [weak self] in self?.placesChanged() }
         SearchRequests.handler = { [weak self] in self?.searchRequested = true }
+        // The phone's attitude while the app is in use, and through a trip in the background
+        // (the mount is learned while driving); stopped otherwise.
+        if !isDemo {
+            let center = NotificationCenter.default
+            center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.startDirection.start() }
+            }
+            center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { if self?.trip == nil { self?.startDirection.stop() } }
+            }
+        }
         // Housekeeping that talks to other processes (ActivityKit, WidgetKit, Siri) waits until
         // the first frame is up: done in init it slowed launch by ~0.2 s on the iOS 27 sim.
         let demoActivity = trip != nil && UserDefaults.standard.bool(forKey: "demoLiveActivity")
@@ -81,7 +94,7 @@ final class AppModel: ObservableObject {
         guard let (to, name) = autoStart else { return }
         autoStart = nil
         Task {
-            if let r = try? await Router.drive(from: fix.coordinate, to: to, name: name) { start(r) }
+            if let r = try? await Router.drive(from: fix, to: to, name: name, departure: startDirection.departure(at: fix)) { start(r) }
         }
     }
 
@@ -180,6 +193,7 @@ final class AppModel: ObservableObject {
     /// Feed each GPS fix to the trip; reroute (at most every 15 s) after leaving the route, and
     /// right away (at most every 5 s) after the rider reports the road ahead closed.
     func handle(_ fix: CLLocation) {
+        startDirection.observe(fix, driving: trip?.live == true)
         startIfAsked(from: fix)
         guard let trip, trip.live else { return }
         trip.update(fix: fix)
@@ -790,12 +804,14 @@ struct HomeView: View {
 
     private func route(to place: SavedPlace) async {
         error = nil
-        guard let from = location.fix?.coordinate else { error = "Waiting for your location…"; return }
+        guard let fix = location.fix else { error = "Waiting for your location…"; return }
         routing = true
         defer { routing = false }
         do {
             let name = place.kind == .home ? "Home" : place.kind == .work ? "Work" : place.name
-            let route = try await Router.drive(from: from, to: place.coordinate, name: name)
+            // Leaves the way the car faces, parked or moving (StartDirection).
+            let route = try await Router.drive(from: fix, to: place.coordinate, name: name,
+                                               departure: model.startDirection.departure(at: fix))
             // Warm the speed-limit cache while the rider looks at the preview.
             Task.detached(priority: .utility) { _ = await SpeedLimits.lookup(route) }
             category = nil

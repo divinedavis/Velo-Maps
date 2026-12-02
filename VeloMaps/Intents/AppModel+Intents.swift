@@ -31,7 +31,8 @@ extension AppModel: TripControlling {
         guard let fix = await firstFix(within: 15) else { throw VeloIntentError.noLocation }
         let route: Route
         do {
-            route = try await Router.drive(from: fix.coordinate, to: place.coordinate, name: place.name)
+            route = try await Router.drive(from: fix, to: place.coordinate, name: place.name,
+                                           departure: startDirection.departure(at: fix))
         } catch {
             throw VeloIntentError.routeFailed(error.localizedDescription)
         }

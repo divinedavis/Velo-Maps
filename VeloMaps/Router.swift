@@ -23,11 +23,20 @@ enum Router {
     static let trafficBase = URL(string: "https://velomaps.104.236.120.144.sslip.io/route")!
 
     /// The fastest route (what Start and reroutes use). `via`: a stop on the way (Add Stop).
+    /// `facing`: which way a parked car faces (StartDirection), for a trip that starts parked.
     static func drive(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
-                      moving: Moving? = nil, avoid: [CLLocationCoordinate2D] = [],
+                      moving: Moving? = nil, facing: Int? = nil, avoid: [CLLocationCoordinate2D] = [],
                       via: CLLocationCoordinate2D? = nil) async throws -> Route {
-        guard let best = try await routes(from: from, to: to, name: name, moving: moving, avoid: avoid, via: via).first else { throw Failure(message: "No route found") }
+        guard let best = try await routes(from: from, to: to, name: name, moving: moving, facing: facing,
+                                          avoid: avoid, via: via).first else { throw Failure(message: "No route found") }
         return best
+    }
+
+    /// A trip's first route: from where the car is, leaving the way StartDirection says
+    /// (moving: its GPS course; parked: its best guess).
+    static func drive(from fix: CLLocation, to: CLLocationCoordinate2D, name: String,
+                      departure: StartDirection.Departure) async throws -> Route {
+        try await drive(from: fix.coordinate, to: to, name: name, moving: departure.moving, facing: departure.facing)
     }
 
     /// The best route and up to 2 alternatives, fastest first. `avoid`: spots the rider
@@ -36,9 +45,10 @@ enum Router {
     /// With a stop (`via`), Apple's directions can't help (no stops on the way): the stop
     /// can't be added then, rather than a route that skips it.
     static func routes(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
-                       moving: Moving? = nil, avoid: [CLLocationCoordinate2D] = [],
+                       moving: Moving? = nil, facing: Int? = nil, avoid: [CLLocationCoordinate2D] = [],
                        via: CLLocationCoordinate2D? = nil) async throws -> [Route] {
-        if trafficEnabled, let r = try? await traffic(from: from, to: to, name: name, moving: moving, avoid: avoid, via: via), !r.isEmpty { return r }
+        if trafficEnabled, let r = try? await traffic(from: from, to: to, name: name, moving: moving, facing: facing,
+                                                       avoid: avoid, via: via), !r.isEmpty { return r }
         if let r = try? await osrm(from: from, to: to, name: name, via: via), !r.isEmpty { return r }
         guard via == nil else { throw Failure(message: "Couldn't add the stop") }
         return try await apple(from: from, to: to, name: name)
@@ -54,25 +64,30 @@ enum Router {
 
     // MARK: Live traffic (our proxy → Mapbox)
 
-    /// A car already moving (reroutes, faster-route checks): which way it is heading and how
-    /// fast. The route then starts in the direction of travel, with no U-turn or sharp turn in
-    /// the first 50 m (100 m above ~30 mph) — the nearest road piece alone can point the wrong
-    /// way after a wrong turn. nil when stopped or the GPS has no course.
+    /// A car already moving (Start, reroutes, faster-route checks): which way it is heading
+    /// and how fast. The route then starts in the direction of travel, with no U-turn or sharp
+    /// turn in the first 50 m (100 m above ~30 mph; 20 m when barely rolling, since the corner
+    /// right ahead may be the turn) — the nearest road piece alone can point the wrong way
+    /// after a wrong turn. From walking speed up (owner, 12/2: "once moving at walking speed
+    /// the gps takes over"); nil when slower, with no GPS course, or a course the GPS itself
+    /// says is more than 45° unsure.
     struct Moving: Equatable {
         let bearing: Int        // 0–359, clockwise from north
         let clear: Int          // metres with no significant maneuver
-        init?(_ fix: CLLocation) { self.init(course: fix.course, speed: fix.speed) }
-        init?(course: CLLocationDirection, speed: CLLocationSpeed) {
-            guard course >= 0, speed >= 3 else { return nil }
+        /// Walking pace, about 3 mph.
+        static let minSpeed: CLLocationSpeed = 1.4
+        init?(_ fix: CLLocation) { self.init(course: fix.course, speed: fix.speed, courseAccuracy: fix.courseAccuracy) }
+        init?(course: CLLocationDirection, speed: CLLocationSpeed, courseAccuracy: CLLocationDirectionAccuracy = -1) {
+            guard course >= 0, speed >= Self.minSpeed, courseAccuracy <= 45 else { return nil }
             bearing = Int(course.rounded()) % 360
-            clear = speed >= 13 ? 100 : 50
+            clear = speed >= 13 ? 100 : speed >= 3 ? 50 : 20
         }
     }
 
     /// The server takes at most this many reported spots (and checks each one).
     static let maxAvoid = 5
 
-    static func trafficURL(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, moving: Moving?,
+    static func trafficURL(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, moving: Moving?, facing: Int? = nil,
                            avoid: [CLLocationCoordinate2D] = [], via: CLLocationCoordinate2D? = nil) -> URL {
         var c = URLComponents(url: trafficBase, resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "from", value: String(format: "%.6f,%.6f", from.latitude, from.longitude)),
@@ -83,6 +98,10 @@ enum Router {
         if let moving {
             c.queryItems! += [URLQueryItem(name: "bearing", value: "\(moving.bearing)"),
                               URLQueryItem(name: "clear", value: "\(moving.clear)")]
+        } else if let facing {
+            // A parked car's best guess: the server lets it pick only which way along the street
+            // (±90°, a road within 30 m) and drops it when a one-way street says otherwise.
+            c.queryItems!.append(URLQueryItem(name: "facing", value: "\(((facing % 360) + 360) % 360)"))
         }
         if !avoid.isEmpty {
             let spots = avoid.suffix(maxAvoid).map { String(format: "%.6f,%.6f", $0.latitude, $0.longitude) }
@@ -108,9 +127,9 @@ enum Router {
     }
 
     static func traffic(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
-                        moving: Moving? = nil, avoid: [CLLocationCoordinate2D] = [],
+                        moving: Moving? = nil, facing: Int? = nil, avoid: [CLLocationCoordinate2D] = [],
                         via: CLLocationCoordinate2D? = nil, timeout: TimeInterval = 8) async throws -> [Route] {
-        var req = URLRequest(url: trafficURL(from: from, to: to, moving: moving, avoid: avoid, via: via))
+        var req = URLRequest(url: trafficURL(from: from, to: to, moving: moving, facing: facing, avoid: avoid, via: via))
         req.timeoutInterval = timeout
         req.setValue(AppSecrets.voiceToken, forHTTPHeaderField: "X-Velo-App")
         let (data, resp) = try await URLSession.shared.data(for: req)
