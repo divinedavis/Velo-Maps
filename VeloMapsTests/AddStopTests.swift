@@ -43,16 +43,18 @@ struct AddStopTests {
         #expect(trip.stops == [gas, coffee], "the second stop is added, the first is kept")
         #expect(trip.stop == gas && abs(trip.stopAt - 1_000) < 5)
 
-        func drive(to metres: Double) {
+        // Each fix a minute after the last: a kilometre is only a plausible jump given the time for it.
+        let began = Date()
+        func drive(to metres: Double, after seconds: TimeInterval) {
             trip.update(fix: CLLocation(coordinate: r.position(at: metres).0, altitude: 0, horizontalAccuracy: 5,
-                                        verticalAccuracy: 5, course: -1, speed: 10, timestamp: Date()))
+                                        verticalAccuracy: 5, course: -1, speed: 10, timestamp: began.addingTimeInterval(seconds)))
             trip.advance(by: 0.1)
         }
-        drive(to: 1_000)
+        drive(to: 1_000, after: 0)
         #expect(trip.stops == [coffee], "the first stop is reached, the second is next")
         #expect(abs(trip.stopAt - 2_000) < 5)
         #expect(trip.announcement?.text == "Arrived at Gas station. Continuing to Coffee")
-        drive(to: 2_000)
+        drive(to: 2_000, after: 60)
         #expect(trip.stops.isEmpty)
         #expect(trip.announcement?.text == "Arrived at Coffee. Continuing to West 96th Street")
         #expect(!trip.ended)
