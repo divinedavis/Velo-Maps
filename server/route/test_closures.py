@@ -211,12 +211,18 @@ class Proxy(unittest.TestCase):
     def test_a_stop_on_the_way_goes_to_mapbox_and_bad_ones_are_refused(self):
         self.answers = [mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
         self.get(self.crosstown + f"&via={LAT0 - 0.01:.6f},{LON0:.6f}")
-        self.assertEqual(self.vias, [(round(LAT0 - 0.01, 6), round(LON0, 6))])
-        for bad in ("junk", "91,0", "40.7,-74.0;40.8,-74.0"):
+        self.assertEqual(self.vias, [[(round(LAT0 - 0.01, 6), round(LON0, 6))]])
+        six = ";".join(["40.7,-74.0"] * 6)
+        for bad in ("junk", "91,0", "40.7,-74.0;junk", "40.7,-74.0;", six):
             with self.assertRaises(urllib.error.HTTPError) as e:
                 self.get(self.crosstown + "&via=" + bad)
             self.assertEqual(e.exception.code, 400)
         self.assertEqual(len(self.vias), 1, "a bad stop never reaches Mapbox")
+
+    def test_several_stops_go_to_mapbox_in_the_order_given(self):
+        self.answers = [mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
+        self.get(self.crosstown + "&via=40.750000,-73.990000;40.760000,-73.980000")
+        self.assertEqual(self.vias, [[(40.75, -73.99), (40.76, -73.98)]])
 
     def test_directions_asks_mapbox_for_two_legs_and_no_alternatives_with_a_stop(self):
         seen = []
@@ -233,6 +239,16 @@ class Proxy(unittest.TestCase):
         finally:
             vr.urllib.request.urlopen = saved
         self.assertIn("-74.000000,40.700000;-73.950000,40.750000;-73.900000,40.800000?", seen[0])
+        # Two stops: four points in order, still no alternatives, the heading on the start only.
+        saved2 = vr.urllib.request.urlopen
+        vr.urllib.request.urlopen = lambda req, timeout: (seen.append(req.full_url), Answer())[1]
+        try:
+            self.saved[0]((40.7, -74.0), (40.8, -73.9), 90, 50, (), via=[(40.75, -73.95), (40.76, -73.94)])
+        finally:
+            vr.urllib.request.urlopen = saved2
+        self.assertIn("-74.000000,40.700000;-73.950000,40.750000;-73.940000,40.760000;-73.900000,40.800000?", seen[-1])
+        self.assertIn("alternatives=false", seen[-1])
+        self.assertIn("bearings=90%2C45%3B%3B%3B&", seen[-1])
         self.assertIn("alternatives=false", seen[0])
         self.assertIn("bearings=90%2C45%3B%3B", seen[0])
         self.assertIn("alternatives=true", seen[1])

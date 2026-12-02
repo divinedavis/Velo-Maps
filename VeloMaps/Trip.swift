@@ -44,7 +44,13 @@ final class Trip: ObservableObject {
     @Published var cardExpanded = false
     /// The camera chases the vehicle. A pinch, pan or twist on the map lets the rider look
     /// around (the vehicle keeps driving) until they tap Recenter, like Apple Maps (owner, 11/30).
-    @Published var followsVehicle = true
+    @Published var followsVehicle = true {
+        // Back behind the vehicle (Recenter, Back to drive, the turn went by): no longer looking ahead.
+        didSet { if followsVehicle, previewTurn != nil { previewTurn = nil } }
+    }
+    /// Looking ahead (owner, 12/2): a sideways swipe on the card moves the map to the corner
+    /// of a coming turn, and the next swipe to the one after. nil = watching the drive.
+    @Published private(set) var previewTurn: Maneuver?
     let startPotholeTap: Bool
     let turnStyle: Int
     /// -signStyle 0…5: highway sign design inside the turn banner (0 = flat green sign, 4 = Junction, default).
@@ -106,10 +112,13 @@ final class Trip: ObservableObject {
     @Published private(set) var wantsDetour = false
     /// Live: the car got to the destination (the Live Activity ends then).
     @Published private(set) var arrived = false
-    /// Live: a stop on the way (Add Stop, owner 11/28, like Apple Maps). Every reroute goes via
-    /// it until the car gets there (AppModel), then the trip carries on to the destination.
-    @Published private(set) var stop: TripStop?
-    /// Metres along the current route where the stop is.
+    /// Live: stops on the way, in the order to visit them (Add Stop, owner 11/28, like Apple
+    /// Maps; 12/2: adding a stop adds one, it does not replace the last). Every reroute goes
+    /// via the ones still ahead (AppModel); the trip then carries on to the destination.
+    @Published private(set) var stops: [TripStop] = []
+    /// The stop the car reaches next.
+    var stop: TripStop? { stops.first }
+    /// Metres along the current route where the next stop is.
     private(set) var stopAt: CLLocationDistance = 0
 
     init(route: Route? = nil, defaults: UserDefaults = .standard, live: Bool = false) {
@@ -175,6 +184,8 @@ final class Trip: ObservableObject {
             }
             cityClosures = [CityClosure(name: "Street fair", until: "", lines: [[off(60, 90), off(60, -90)], [off(40, 0), off(40, 180)]])]
         }
+        // -previewTurns 2 (previews, tests): start looking at the 2nd turn ahead.
+        if let n = defaults.number("previewTurns") { (0..<max(0, Int(n))).forEach { _ in previewNextTurn() } }
         // -demoReports YES (previews): a police and a road-closed marker just ahead.
         if defaults.bool(forKey: "demoReports") {
             reports = [(ReportKind.police, 60.0), (.closure, 140.0)].map {
@@ -182,6 +193,41 @@ final class Trip: ObservableObject {
             }
         }
         publish(force: true)
+    }
+
+    /// The turns still ahead of the vehicle, nearest first (the arrival is the last one).
+    var comingTurns: [Maneuver] { route.maneuvers.filter { $0.at > distance + 5 } }
+
+    /// Swipe right on the card: look at the next turn, then the one after it.
+    func previewNextTurn() {
+        let coming = comingTurns
+        guard !coming.isEmpty else { return }
+        if let shown = previewTurn, let i = coming.firstIndex(where: { $0.id == shown.id }) {
+            guard i + 1 < coming.count else { return }     // already at the last one
+            previewTurn = coming[i + 1]
+        } else {
+            followsVehicle = false
+            previewTurn = coming[0]
+        }
+    }
+
+    /// Swipe left: the turn before, and from the nearest one back to the drive.
+    func previewPreviousTurn() {
+        guard let shown = previewTurn else { return }
+        let coming = comingTurns
+        if let i = coming.firstIndex(where: { $0.id == shown.id }), i > 0 {
+            previewTurn = coming[i - 1]
+        } else {
+            followsVehicle = true
+        }
+    }
+
+    /// "2 of 6" for the turn being looked at.
+    var previewPosition: (index: Int, of: Int)? {
+        guard let shown = previewTurn else { return nil }
+        let coming = comingTurns
+        guard let i = coming.firstIndex(where: { $0.id == shown.id }) else { return nil }
+        return (i + 1, coming.count)
     }
 
     /// Posted limit (mph) where the vehicle is, and its speed in mph (speed-limit sign).
@@ -236,9 +282,11 @@ final class Trip: ObservableObject {
             if !arrived, offRouteFixes == 0 { targetDistance = min(route.length, targetDistance + liveSpeed * dt) }
             distance += (targetDistance - distance) * (1 - exp(-dt / 0.5))
             if let stop, targetDistance >= stopAt - 30 { reachStop(stop) }
+            endPreviewIfPassed()
             if !arrived, route.length - targetDistance < 20 { arrive() }
         } else {
             distance += speed * dt
+            endPreviewIfPassed()
             if distance >= route.length { restart() }
         }
         // Refresh the published state every 0.25 s of *trip* time (not wall-clock), so a big
@@ -301,8 +349,14 @@ final class Trip: ObservableObject {
         }
     }
 
+    /// The turn being looked at has gone by: back to the drive.
+    private func endPreviewIfPassed() {
+        if let shown = previewTurn, shown.at <= distance + 5 { followsVehicle = true }
+    }
+
     /// Live: swap in a fresh route from where the rider is now (after leaving the route).
     func reroute(_ newRoute: Route) {
+        if previewTurn != nil { followsVehicle = true }       // its turns are the old route's
         route = newRoute
         distance = 0
         targetDistance = 0
@@ -313,23 +367,37 @@ final class Trip: ObservableObject {
         bannerManeuver = nil
         potholes = []          // positions were along the old line
         if !newRoute.closures.isEmpty || !live { cityClosures = newRoute.closures }
-        if let stop { stopAt = newRoute.snap(stop.coordinate, near: 0, behind: 0, ahead: .infinity).distance }
+        placeNextStop(after: 0)
         publish(force: true)
     }
 
-    /// Live: the rider added a stop; `newRoute` goes via it.
+    /// Where the next stop is along the current route, looking only ahead of `distance`.
+    private func placeNextStop(after distance: CLLocationDistance) {
+        guard let stop else { stopAt = 0; return }
+        stopAt = route.snap(stop.coordinate, near: distance, behind: 0, ahead: .infinity).distance
+    }
+
+    /// Live: the rider added a stop, after the ones already on the trip; `newRoute` goes via all of them.
     func addStop(_ stop: TripStop, route newRoute: Route) {
-        self.stop = stop
+        stops.append(stop)
         reroute(newRoute)
         let text = "Stop added: \(stop.name)"
         announcement = Announcement(text: text)
         if settings.voiceGuidance { say(VoiceCues.line("Stop added")) }
     }
 
-    /// Live: the car got to the stop; carry on to the destination.
+    /// Live: the rider took a stop off the trip; `newRoute` skips it.
+    func removeStop(_ stop: TripStop, route newRoute: Route) {
+        stops.removeAll { $0 == stop }
+        reroute(newRoute)
+        announcement = Announcement(text: "Stop removed: \(stop.name)")
+    }
+
+    /// Live: the car got to the stop; carry on to the next one, or to the destination.
     private func reachStop(_ stop: TripStop) {
-        self.stop = nil
-        let text = "Arrived at \(stop.name). Continuing to \(route.destination)"
+        stops.removeFirst()
+        placeNextStop(after: targetDistance)
+        let text = "Arrived at \(stop.name). Continuing to \(self.stop?.name ?? route.destination)"
         announcement = Announcement(text: text)
         if settings.voiceGuidance { say(VoiceCues.line("Arrived at your stop. Continuing to your destination")) }
     }

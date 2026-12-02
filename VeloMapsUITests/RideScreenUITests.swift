@@ -261,6 +261,75 @@ final class RideScreenUITests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 5), "closing the search leaves the card open")
     }
 
+    /// The Add Stop sheet looks like Apple Maps' (owner, 12/2): the rider's places and recents
+    /// are offered in a list before anything is typed, and tapping one adds it as a stop.
+    func testAddStopOffersPlacesAndRecents() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo", "drive", "-paused", "YES", "-expanded", "YES", "-demoPlaces", "YES"]
+        app.launch()
+        let add = app.buttons["add-stop"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        XCTAssertEqual(add.label, "Add Stop")
+        add.tap()
+        XCTAssertTrue(app.staticTexts["Recents"].waitForExistence(timeout: 5))
+        let rows = app.buttons.matching(identifier: "stop-recent")
+        XCTAssertGreaterThanOrEqual(rows.count, 4, "Home, Work, the saved place and the recents")
+        XCTAssertTrue(rows.firstMatch.label.hasPrefix("Home"), rows.firstMatch.label)
+        rows.firstMatch.tap()
+        // The scripted demo cannot reroute; a real drive adds the stop and closes the sheet.
+        XCTAssertTrue(app.staticTexts["add-stop-error"].waitForExistence(timeout: 5))
+    }
+
+    /// A sideways swipe on the card moves the map to the next turn and says which one; the
+    /// button on the left of the sheet goes back to the drive (owner, 12/2).
+    func testSwipingTheCardSidewaysLooksAtTheNextTurn() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo", "drive", "-paused", "YES", "-turnAhead", "400"]
+        app.launch()
+        let next = app.staticTexts["next-stop"]
+        XCTAssertTrue(next.waitForExistence(timeout: 10))
+        let preview = app.descendants(matching: .any)["turn-preview"]
+        XCTAssertFalse(preview.exists)
+        XCTAssertFalse(app.buttons["back-to-drive"].exists)
+
+        let start = next.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 200, dy: 0)))
+        XCTAssertTrue(preview.waitForExistence(timeout: 3), "a swipe right should look at the next turn")
+        XCTAssertTrue(preview.label.contains("1 of"), preview.label)
+        XCTAssertFalse(app.buttons["add-stop"].exists, "a sideways swipe must not open the trip options")
+        let back = app.buttons["back-to-drive"]
+        XCTAssertTrue(back.waitForExistence(timeout: 3), "no way back to the drive")
+        XCTAssertLessThan(back.frame.midX, app.frame.midX, "the way back sits on the left of the sheet")
+        XCTAssertFalse(app.buttons["recenter"].exists, "one way back, not two")
+
+        // Again: the turn after that.
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 200, dy: 0)))
+        let second = NSPredicate(format: "label CONTAINS '2 of'")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: second, object: preview)], timeout: 3), .completed,
+                       preview.label)
+
+        back.tap()
+        XCTAssertFalse(preview.waitForExistence(timeout: 1.5), "Back to drive ends the look ahead")
+        XCTAssertFalse(app.buttons["recenter"].exists, "back behind the vehicle")
+    }
+
+    /// Tapping the speed limit sign shows how fast you are going; tapping it again takes that
+    /// away (owner, 12/2).
+    func testTappingTheSpeedLimitShowsAndHidesYourSpeed() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo", "bus", "-paused", "YES", "-resetSettings", "YES"]
+        app.launch()
+        let sign = app.buttons["speed-limit"]
+        XCTAssertTrue(sign.waitForExistence(timeout: 10))
+        XCTAssertEqual(sign.value as? String ?? "", "", "your speed starts hidden")
+        let short = sign.frame.height
+        sign.tap()
+        XCTAssertTrue((sign.value as? String ?? "").hasPrefix("You're going"), "one tap shows your speed")
+        XCTAssertGreaterThan(sign.frame.height, short + 30, "the speed sits under the sign")
+        sign.tap()
+        XCTAssertEqual(sign.value as? String ?? "", "", "the next tap takes it away")
+    }
+
     /// One tap on Voice Controls turns the voice off, the next turns it back on: no menu,
     /// no second button (owner, 12/2).
     func testVoiceControlsTogglesWithOneTap() {

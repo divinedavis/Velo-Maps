@@ -130,7 +130,7 @@ final class AppModel: ObservableObject {
             defer { checkingFaster = false }
             guard let candidates = try? await Router.traffic(from: fix.coordinate, to: dest, name: name,
                                                              moving: Router.Moving(fix), avoid: trip.avoid,
-                                                             via: trip.stop?.coordinate, timeout: FasterRoute.timeout),
+                                                             via: trip.stops.map(\.coordinate), timeout: FasterRoute.timeout),
                   self.trip === trip, !trip.offRoute, clearOfManeuver(trip), let best = candidates.first
             else { return }
             trip.updateClosures(best.closures)
@@ -149,24 +149,40 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Add Stop (owner, 11/28, like Apple Maps): a route from here via `stop` to the
-    /// destination. nil when done, else what went wrong (shown in the Add Stop sheet).
+    /// Add Stop (owner, 11/28, like Apple Maps): a route from here via the trip's stops and
+    /// then `stop` to the destination. Adding a stop adds one (owner, 12/2); it used to replace
+    /// the last. nil when done, else what went wrong (shown in the Add Stop sheet).
     func addStop(_ stop: TripStop) async -> String? {
         guard let trip else { return "No trip under way" }
         guard trip.live else { return "Stops can be added on a real drive" }
+        guard !trip.stops.contains(stop) else { return "That stop is already on this trip" }
+        guard trip.stops.count < Router.maxStops else { return "A trip can have \(Router.maxStops) stops" }
+        return await restop(trip, to: trip.stops + [stop], failing: "Couldn't add the stop") { trip.addStop(stop, route: $0) }
+    }
+
+    /// Takes a stop off the trip and routes without it. nil when done, else what went wrong.
+    func removeStop(_ stop: TripStop) async -> String? {
+        guard let trip else { return "No trip under way" }
+        return await restop(trip, to: trip.stops.filter { $0 != stop }, failing: "Couldn't remove the stop") {
+            trip.removeStop(stop, route: $0)
+        }
+    }
+
+    /// A fresh route from here via `stops`, handed to `apply`.
+    private func restop(_ trip: Trip, to stops: [TripStop], failing: String, apply: (Route) -> Void) async -> String? {
         guard let fix = location.fix else { return "Waiting for your location…" }
         let dest = trip.route.stops[trip.route.stops.count - 1].coordinate
         do {
             let r = try await Router.drive(from: fix.coordinate, to: dest, name: trip.route.destination,
-                                           moving: Router.Moving(fix), avoid: trip.avoid, via: stop.coordinate)
+                                           moving: Router.Moving(fix), avoid: trip.avoid, via: stops.map(\.coordinate))
             guard self.trip === trip else { return nil }
             lastReroute = Date()
             lastFasterCheck = Date()
-            trip.addStop(stop, route: r)
+            apply(r)
             loadLimits(for: trip)
             return nil
         } catch {
-            return "Couldn't add the stop: \(error.localizedDescription)"
+            return "\(failing): \(error.localizedDescription)"
         }
     }
 
@@ -217,7 +233,7 @@ final class AppModel: ObservableObject {
         Task {
             defer { rerouting = false }
             let r = try? await Router.drive(from: fix.coordinate, to: dest, name: name, moving: Router.Moving(fix),
-                                            avoid: trip.avoid, via: trip.stop?.coordinate)
+                                            avoid: trip.avoid, via: trip.stops.map(\.coordinate))
             guard self.trip === trip else { return }
             // A fallback router (no traffic server) can't avoid the reported spot: don't claim a
             // detour that drives straight back into it.
@@ -250,6 +266,8 @@ struct HomeView: View {
     @State private var etas: [UUID: Int] = [:]
     /// The home map opens flat, like Apple Maps (owner, 11/28: "This should start in 2d").
     @State private var pitched = false
+    /// Which way is up on the home map, degrees from north (the beam turns against it).
+    @State private var mapHeading: Double = 0
     @State private var category: PlaceCategory?
     @State private var categoryResults: [NearbyPlace] = []
     @State private var showRecents = false
@@ -283,8 +301,9 @@ struct HomeView: View {
             Map(position: $camera) {
                 if let fix = location.fix {
                     Annotation("You", coordinate: fix.coordinate) {
-                        // `-dotStyle` picks the look (HomeStyles); 0 is the blue dot.
-                        YouDot(style: HomeStyle.dot)
+                        // The Beam (owner's pick, 12/2): its cone points where the phone does,
+                        // whichever way the map is turned. `-dotStyle` shows the other looks.
+                        YouDot(style: HomeStyle.dot, facing: location.heading.map { $0 - mapHeading })
                     }
                 }
                 // Every NYC street closure on now, and the ones the route goes around: yellow.
@@ -308,6 +327,10 @@ struct HomeView: View {
             }
             .mapStyle(mapStyle)
             .mapControls { MapCompass(); MapScaleView() }
+            .onMapCameraChange(frequency: .continuous) { context in
+                // Only when it really turned: this fires on every pan and zoom too.
+                if abs(context.camera.heading - mapHeading) > 0.5 { mapHeading = context.camera.heading }
+            }
             // The sheet covers the bottom of the map: tell the map, so "centre" means the middle
             // of what's left showing and the blue dot sits there, like Apple Maps (owner, 11/30).
             .safeAreaPadding(.bottom, mapBottomPadding(detent))

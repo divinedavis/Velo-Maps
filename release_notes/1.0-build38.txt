@@ -1,0 +1,9 @@
+Swipe the drive card to the right and the map moves to the corner of your next turn, so you can see it before you get there. Swipe right again for the turn after that. A Back to drive button appears on the left, just above the card, and takes you back to where you are. Swiping left also steps back.
+
+Tap the speed limit sign to see how fast you are going under it. Tap it again to hide your speed. It turns red when you are more than 5 mph over.
+
+Add Stop now always says Add Stop, and it adds a stop instead of replacing the one you had. A trip can have up to five. The Add Stop screen has a new look: your Home, Work, saved places and recents are listed as soon as it opens, and stops already on the trip are shown at the top with a button to remove each one.
+
+The home screen has the two looks you picked: the Places buttons are pills, and the blue dot is now a red dot with a beam that points the way your phone is facing.
+
+To test: start a drive and swipe the card right, then tap Back to drive. Tap the speed limit sign twice. Add two stops and remove one.

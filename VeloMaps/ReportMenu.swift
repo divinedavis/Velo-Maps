@@ -36,21 +36,33 @@ enum ReportKind: String, CaseIterable, Identifiable {
 /// trip card with one (11/7). This always opens above the button row, right-aligned.
 /// Back to following the vehicle after the rider moved the map (Apple Maps' arrow button).
 struct RecenterButton: View {
+    /// Looking ahead at a turn (a swipe on the card): the button says where it goes back to.
+    var lookingAhead = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "location.fill")
-                .scaledFont(19, .semibold)
-                .foregroundStyle(Color.accentColor)
+            if lookingAhead {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.left").scaledFont(15, .bold)
+                    Text("Back to drive").scaledFont(15, .semibold)
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 46)
+            } else {
+                Image(systemName: "location.fill")
+                    .scaledFont(19, .semibold)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 46, height: 46)
+            }
         }
         .buttonStyle(.plain)
-        .frame(width: 46, height: 46)
-        .readableGlass(in: .circle, interactive: true)
-        .contentShape(Circle())
-        .accessibilityLabel("Recenter")
+        .readableGlass(in: .capsule, interactive: true)
+        .contentShape(Capsule())
+        .accessibilityLabel(lookingAhead ? "Back to drive" : "Recenter")
         .accessibilityHint("Follows your vehicle again")
-        .accessibilityIdentifier("recenter")
+        .accessibilityIdentifier(lookingAhead ? "back-to-drive" : "recenter")
     }
 }
 

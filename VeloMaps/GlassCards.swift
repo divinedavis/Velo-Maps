@@ -237,6 +237,8 @@ struct GlassHeroCard: View {
     /// Finger travel since the drag began (negative = up), and whether one is under way.
     @State private var dragY: CGFloat = 0
     @State private var dragging = false
+    /// Which way this drag goes, decided when it first moves (nil between drags).
+    @State private var axis: CardDrag.Axis?
     /// The settings panel's natural height, measured; the card reveals it point for point.
     @State private var panel: CGFloat = 0
     /// True while the card springs open or shut after a drag or a grabber tap.
@@ -267,8 +269,13 @@ struct GlassHeroCard: View {
                     .accessibilityLabel(expanded ? "Hide trip options" : "Show trip options")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("card-grabber")
+                    // The sideways swipe, for anyone who cannot swipe (VoiceOver, Switch Control).
+                    .accessibilityAction(named: "Look at the next turn") { trip.previewNextTurn() }
+                    .accessibilityAction(named: "Back to drive") { trip.followsVehicle = true }
                     .onTapGesture { toggle() }
                 if trip.turnStyle == 4 { TurnRowInCard(trip: trip) }
+                // Looking ahead at a turn (a sideways swipe): which one, and how far off.
+                if let turn = trip.previewTurn { TurnPreviewRow(trip: trip, turn: turn) }
                 // .lastTextBaseline puts "9 min" on the same line as the "10 aboard" row.
                 HStack(alignment: .lastTextBaseline) {
                     BigTripTime(minutes: trip.minutesLeft, number: 64, unit: 22, unitWeight: .medium)
@@ -334,10 +341,25 @@ struct GlassHeroCard: View {
             // measured locally the finger hardly moves and the card stalls under it.
             DragGesture(minimumDistance: 12, coordinateSpace: .global)
                 .onChanged { v in
+                    if axis == nil { axis = CardDrag.axis(translation: v.translation) }
+                    guard axis == .vertical else { return }       // sideways: the card stays put
                     dragging = true
                     dragY = v.translation.height
                 }
                 .onEnded { v in
+                    defer { axis = nil }
+                    if axis == .sideways {
+                        // Right = the next turn, then the one after; left = back toward the drive.
+                        let swipe = CardDrag.swipe(translation: v.translation.width, predicted: v.predictedEndTranslation.width)
+                        withAnimation(.snappy) {
+                            switch swipe {
+                            case .next: trip.previewNextTurn()
+                            case .previous: trip.previewPreviousTurn()
+                            case nil: break
+                            }
+                        }
+                        return
+                    }
                     let open = CardDrag.settlesExpanded(
                         expanded: expanded, translation: v.translation.height,
                         predicted: v.predictedEndTranslation.height, panel: panel)
@@ -362,6 +384,40 @@ struct GlassHeroCard: View {
         } completion: {
             settling = false
         }
+    }
+}
+
+
+/// The turn being looked at after a sideways swipe on the card: its arrow, how far off it is
+/// and which of the coming turns it is. The map shows its corner; "Back to drive" (left of
+/// the sheet) or a swipe back returns to the drive.
+struct TurnPreviewRow: View {
+    @ObservedObject var trip: Trip
+    let turn: Maneuver
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let metres = max(0, turn.at - trip.distance)
+        HStack(spacing: 12) {
+            Image(systemName: turn.icon).scaledFont(18, .bold).foregroundStyle(.white)
+                .frame(width: 40, height: 40).background(Color.tripRed(scheme), in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                // The same wording as the turn banner ("80 ft", "0.3 mi").
+                Text("\(walkDistance(metres)) ahead").scaledFont(13, .semibold).foregroundStyle(Color.primary.opacity(0.75))
+                Text(turn.instruction).scaledFont(16, .bold).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            if let p = trip.previewPosition {
+                Text("\(p.index) of \(p.of)").scaledFont(13, .semibold).monospacedDigit()
+                    .foregroundStyle(Color.primary.opacity(0.75))
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Looking ahead, turn \(trip.previewPosition.map { "\($0.index) of \($0.of)" } ?? ""): \(turn.instruction), \(walkDistance(metres)) ahead")
+        .accessibilityIdentifier("turn-preview")
+        .transition(.opacity.combined(with: .move(edge: .trailing)))
     }
 }
 

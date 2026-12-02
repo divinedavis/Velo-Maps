@@ -12,6 +12,8 @@ enum SettingKey {
     static let potholes = "showPotholes"
     static let mapMode = "mapMode"
     static let traffic = "mapTraffic"
+    /// The speed-limit sign also shows how fast you are going (tap the sign to switch).
+    static let showSpeed = "showCurrentSpeed"
 }
 
 extension UserDefaults {

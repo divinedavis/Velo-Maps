@@ -15,7 +15,7 @@ struct VeloMapsApp: App {
         // -resetSettings YES (UI tests): start from the default navigation settings.
         if UserDefaults.standard.bool(forKey: "resetSettings") {
             [SettingKey.voice, SettingKey.stopAlert, SettingKey.appearance, SettingKey.buildings, SettingKey.potholes,
-             SettingKey.mapMode, SettingKey.traffic, PlacesStore.key]
+             SettingKey.mapMode, SettingKey.traffic, SettingKey.showSpeed, PlacesStore.key]
                 .forEach { UserDefaults.standard.removeObject(forKey: $0) }
         }
     }
@@ -41,7 +41,8 @@ struct RootView: View {
         Group {
             if let trip = model.trip {
                 RideScreen(trip: trip, walk: model.walk, here: { model.location.fix?.coordinate },
-                           addStop: { await model.addStop($0) }, searchRequested: $model.searchRequested) { model.end() }
+                           addStop: { await model.addStop($0) }, removeStop: { await model.removeStop($0) },
+                           places: model.places, searchRequested: $model.searchRequested) { model.end() }
                     .id(ObjectIdentifier(trip))
             } else {
                 HomeView(model: model)
@@ -65,6 +66,10 @@ struct RideScreen: View {
     var here: () -> CLLocationCoordinate2D? = { nil }
     /// Add Stop: reroute via the stop; nil when done, else what went wrong.
     var addStop: (TripStop) async -> String? = { _ in "Stops can be added on a real drive" }
+    /// Takes a stop off the trip; nil when done, else what went wrong.
+    var removeStop: (TripStop) async -> String? = { _ in nil }
+    /// The rider's places and recents, offered in the Add Stop sheet.
+    var places: PlacesStore?
     /// A widget or Control Center search link arrived while driving: open Add Stop's search.
     var searchRequested: Binding<Bool> = .constant(false)
     /// Live: the trip ended (End ride, or arrived) — back to "Where to?".
@@ -86,6 +91,8 @@ struct RideScreen: View {
         .preferredColorScheme(scheme)
         .dynamicTypeSize(...maxTextSize)
         .onChange(of: trip.ended) { _, ended in if ended { onExit() } }
+        // -addStop YES (previews): open the Add Stop sheet at launch.
+        .onAppear { if UserDefaults.standard.bool(forKey: "addStop") { showAddStop = true } }
         .onChange(of: searchRequested.wrappedValue, initial: true) { _, on in
             guard on else { return }
             searchRequested.wrappedValue = false
@@ -97,7 +104,7 @@ struct RideScreen: View {
             showToast(a.text, keep: false)
         }
         .sheet(isPresented: $showAddStop) {
-            AddStopSheet(near: here(), add: addStop)
+            AddStopSheet(near: here(), places: places, stops: trip.stops, add: addStop, remove: removeStop)
                 .dynamicTypeSize(...maxTextSize)
                 .presentationDetents([.large])
         }
@@ -145,8 +152,10 @@ struct RideScreen: View {
                     // Everything is reported from "+", Pothole first (still one tap, no form).
                     HStack(alignment: .bottom) {
                         // Moved the map (pinch, pan, twist)? Back behind the vehicle, like Apple Maps.
+                        // Looking ahead at a turn (a swipe on the card): the same button, on the
+                        // left of the sheet, reads "Back to drive" (owner, 12/2).
                         if !trip.followsVehicle {
-                            RecenterButton { trip.followsVehicle = true }
+                            RecenterButton(lookingAhead: trip.previewTurn != nil) { trip.followsVehicle = true }
                                 .transition(.scale(scale: 0.6).combined(with: .opacity))
                         }
                         Spacer(minLength: 0)

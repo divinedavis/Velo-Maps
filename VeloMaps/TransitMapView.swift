@@ -176,6 +176,7 @@ struct TransitMapView: UIViewRepresentable {
             lastTick = link.timestamp
             if cardTop != lastCardTop { settledFrames = 0; lastCardTop = cardTop }
             if trip.followsVehicle != following { followChanged(at: link.timestamp) }
+            if trip.previewTurn?.id != shownPreview { previewChanged() }
             if trip.paused && settledFrames > 30 { return }   // nothing moving: let the map idle
             trip.advance(by: dt)
             placeCamera(dt: dt, moveCamera: following && link.timestamp >= returningUntil)
@@ -189,6 +190,26 @@ struct TransitMapView: UIViewRepresentable {
         @objc private func riderMovedMap(_ g: UIGestureRecognizer) {
             guard g.state == .began || g.state == .recognized else { return }
             if trip.followsVehicle { trip.followsVehicle = false }
+        }
+
+        /// The turn the camera is looking at (trip.previewTurn), nil when it is not looking ahead.
+        private var shownPreview: Int?
+
+        /// A sideways swipe on the card (owner, 12/2): glide to the corner of the coming turn,
+        /// seen the way the driver will arrive at it. The corner sits a little above the middle
+        /// of the screen, in the part of the map the card leaves clear.
+        private func previewChanged() {
+            shownPreview = trip.previewTurn?.id
+            guard let turn = trip.previewTurn, let map else { return }
+            settledFrames = 0
+            let heading = trip.route.vehicleHeading(at: max(0, turn.at - 30))
+            let corner = trip.route.position(at: turn.at).0
+            let camera = MKMapCamera(lookingAtCenter: corner.offset(by: -abs(leadMetres) * 0.25, bearing: heading),
+                                     fromDistance: trip.cameraDistance,
+                                     pitch: flatPitch ? 0 : trip.cameraPitch, heading: heading)
+            UIView.animate(withDuration: 0.6, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+                map.camera = camera
+            }
         }
 
         private func followChanged(at now: CFTimeInterval) {

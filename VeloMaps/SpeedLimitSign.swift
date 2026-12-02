@@ -3,29 +3,67 @@ import SwiftUI
 /// Posted speed limit, top-left under the turn banner (owner, 11/8). Five designs behind
 /// -speedStyle 1…5. Hidden when the limit isn't known. Designs that show your speed turn red
 /// more than 5 mph over.
+///
+/// Tapping the sign shows how fast you are going under it; tapping again takes that away
+/// (owner, 12/2). The choice is kept between trips.
 struct SpeedLimitView: View {
     @ObservedObject var trip: Trip
     let style: Int
     @Environment(\.colorScheme) private var scheme
+    @AppStorage(SettingKey.showSpeed) private var showSpeed = false
 
     var body: some View {
         if let limit = trip.speedLimitMPH {
             let speed = trip.speedMPH
             let over = speed > limit + 5
-            Group {
-                switch style {
-                case 2: withSpeed(limit, speed, over)
-                case 3: roundSign(limit)
-                case 4: speedometer(limit, speed, over)
-                case 5: chip(limit)
-                default: sign(limit, scale: 1)
+            switch style {
+            case 2, 3, 4, 5:
+                Group {
+                    switch style {
+                    case 2: withSpeed(limit, speed, over)
+                    case 3: roundSign(limit)
+                    case 4: speedometer(limit, speed, over)
+                    default: chip(limit)
+                    }
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Speed limit \(limit) miles per hour" + ([2, 4].contains(style) ? ", you're going \(speed)" : ""))
+                .accessibilityIdentifier("speed-limit")
+                .animation(.snappy, value: limit)
+            default:
+                Button { withAnimation(.snappy) { showSpeed.toggle() } } label: {
+                    VStack(spacing: 6) {
+                        sign(limit, scale: 1)
+                        if showSpeed { yourSpeed(speed, over) }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Speed limit \(limit) miles per hour")
+                .accessibilityValue(showSpeed ? "You're going \(speed)" : "")
+                .accessibilityHint(showSpeed ? "Hides your speed" : "Shows your speed")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("speed-limit")
+                .animation(.snappy, value: limit)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Speed limit \(limit) miles per hour" + ([2, 4].contains(style) ? ", you're going \(speed)" : ""))
-            .accessibilityIdentifier("speed-limit")
-            .animation(.snappy, value: limit)
         }
+    }
+
+    /// How fast you are going, in the sign's own shape so the two read as one. Red when more
+    /// than 5 mph over the limit.
+    private func yourSpeed(_ speed: Int, _ over: Bool) -> some View {
+        VStack(spacing: -2) {
+            Text("\(speed)").scaledFont(26, .heavy, .rounded).monospacedDigit()
+                .foregroundStyle(over ? Color(red: 0.80, green: 0.08, blue: 0.12) : .black)
+                .contentTransition(.numericText())
+            Text("MPH").scaledFont(8.5, .heavy).tracking(1)
+                .foregroundStyle(Color(red: 0.36, green: 0.38, blue: 0.42))
+        }
+        .frame(width: 52, height: 50)
+        .background(.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .shadow(color: .black.opacity(0.28), radius: 6, y: 3)
+        .transition(.scale(scale: 0.8, anchor: .top).combined(with: .opacity))
     }
 
     /// 1 — Clean white sign (owner's pick of five, 12/1): still reads as a road sign, without the

@@ -12,8 +12,15 @@ struct HomeStyleTests {
         #expect(Set(HomeStyle.dotNames).count == 11)
     }
 
-    @Test func theLookInUseIsARowOfCircles() {
+    @Test func theFirstLookIsARowOfCircles() {
         #expect(HomeStyle.layout(0) == .row)
+    }
+
+    /// Owner, 12/2: "I like the beam and pills".
+    @Test func theOwnersPicksAreTheDefaults() {
+        #expect(HomeStyle.pickedPlace == 3 && HomeStyle.placeNames[3] == "Pills")
+        #expect(HomeStyle.pickedDot == 9 && HomeStyle.dotNames[9] == "Beam")
+        #expect(HomeStyle.layout(HomeStyle.pickedPlace) == .pills)
     }
 
     @Test func eachLayoutIsUsed() {

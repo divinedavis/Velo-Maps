@@ -14,9 +14,11 @@ struct TripActions: View {
         VStack(alignment: .leading, spacing: 10) {
             if !trip.live { demoPicker }
             VStack(spacing: 0) {
+                // Always "Add Stop" (owner, 12/2: "Change stop should be 'add a stop'"): another
+                // tap adds another stop; the ones on the trip are listed, and removed, in the sheet.
                 Button(action: onAddStop) {
-                    ActionRow(icon: "plus", tint: ActionRow.blue, title: trip.stop == nil ? "Add Stop" : "Change Stop",
-                              detail: trip.stop?.name)
+                    ActionRow(icon: "plus", tint: ActionRow.blue, title: "Add Stop",
+                              detail: trip.stops.count > 1 ? "\(trip.stops.count) stops" : trip.stop?.name)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("add-stop")
@@ -92,11 +94,20 @@ private struct ActionRow: View {
     }
 }
 
-/// Add Stop: search for a place near the car; the trip then goes via it to the destination.
+/// Add Stop, laid out like Apple Maps' (owner, 12/2, with a screenshot: "It should look like
+/// this"): a large title and a close button, the search field, then the stops already on the
+/// trip and the rider's own places and recents in grouped lists. Picking one, or a search
+/// result, adds it as the next stop; the trip then goes via every stop to the destination.
 struct AddStopSheet: View {
     let near: CLLocationCoordinate2D?
+    /// Home, Work, saved places and recents to offer before anything is typed.
+    var places: PlacesStore?
+    /// The stops on the trip now, in order.
+    var stops: [TripStop] = []
     /// Adds the stop; nil when done, else what went wrong.
     let add: (TripStop) async -> String?
+    /// Takes a stop off the trip; nil when done, else what went wrong.
+    var remove: (TripStop) async -> String? = { _ in nil }
     @Environment(\.dismiss) private var dismiss
     @StateObject private var search = PlaceSearch()
     @State private var query = ""
@@ -104,14 +115,25 @@ struct AddStopSheet: View {
     @State private var adding = false
     @State private var error: String?
 
+    /// Home and Work first, then saved places, then recents; nothing twice, nothing already a stop.
+    private var suggestions: [SavedPlace] {
+        guard let places else { return [] }
+        var seen = Set<String>(), out: [SavedPlace] = []
+        for p in [places.home, places.work].compactMap({ $0 }) + places.pinned + places.recents {
+            let key = String(format: "%.5f,%.5f", p.latitude, p.longitude)
+            if seen.insert(key).inserted, !stops.contains(TripStop(name: p.name, coordinate: p.coordinate)) { out.append(p) }
+        }
+        return Array(out.prefix(12))
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Add Stop").scaledFont(22, .bold).accessibilityAddTraits(.isHeader)
+                Text("Add Stop").scaledFont(32, .bold).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").scaledFont(15, .bold).frame(width: 36, height: 36)
-                        .background(Color.primary.opacity(0.1), in: Circle())
+                    Image(systemName: "xmark").scaledFont(17, .bold).frame(width: 44, height: 44)
+                        .background(Color.primary.opacity(0.12), in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")
@@ -123,29 +145,16 @@ struct AddStopSheet: View {
                     .accessibilityIdentifier("add-stop-error")
             }
             ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(search.results.prefix(8), id: \.self) { r in
-                        Button { Task { await choose(r) } } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "mappin.circle.fill").scaledFont(28).foregroundStyle(.blue)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(r.title).scaledFont(16, .semibold).foregroundStyle(.primary)
-                                    if !r.subtitle.isEmpty {
-                                        Text(r.subtitle).scaledFont(13).foregroundStyle(Color.primary.opacity(0.7)).lineLimit(1)
-                                    }
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(adding)
-                        .accessibilityIdentifier("stop-result")
-                        Divider().padding(.leading, 40)
+                VStack(alignment: .leading, spacing: 18) {
+                    if query.isEmpty {
+                        if !stops.isEmpty { onThisTrip }
+                        if !suggestions.isEmpty { recents }
+                    } else {
+                        results
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .padding(20)
         .onAppear {
@@ -154,6 +163,109 @@ struct AddStopSheet: View {
             }
         }
         .onChange(of: query) { _, q in search.query = q }
+    }
+
+    private func header(_ text: String) -> some View {
+        Text(text).scaledFont(17, .semibold).foregroundStyle(Color.primary.opacity(0.7)).accessibilityAddTraits(.isHeader)
+    }
+
+    /// Rows in one rounded group, a hairline between them, like a system grouped list.
+    private func group<Rows: View>(@ViewBuilder _ rows: () -> Rows) -> some View {
+        VStack(spacing: 0) { rows() }
+            .background(Color(uiColor: .secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private func line(icon: String, tint: Color, title: String, subtitle: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).scaledFont(17, .semibold).foregroundStyle(.white)
+                .frame(width: 38, height: 38).background(tint, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).scaledFont(17, .semibold).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !subtitle.isEmpty {
+                    Text(subtitle).scaledFont(15).foregroundStyle(Color.primary.opacity(0.7)).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private var separator: some View { Divider().padding(.leading, 68) }
+
+    private var onThisTrip: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header("On This Trip")
+            group {
+                ForEach(Array(stops.enumerated()), id: \.offset) { i, stop in
+                    if i > 0 { separator }
+                    HStack(spacing: 0) {
+                        line(icon: "\(i + 1).circle.fill", tint: Color(red: 0.13, green: 0.45, blue: 0.92), title: stop.name, subtitle: "Stop \(i + 1)")
+                            .accessibilityElement(children: .combine)
+                        Button { Task { await drop(stop) } } label: {
+                            Image(systemName: "minus.circle.fill").scaledFont(22, .semibold)
+                                .foregroundStyle(Color.tripRed(.light)).frame(width: 52, height: 52).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(adding)
+                        .accessibilityLabel("Remove \(stop.name)")
+                        .accessibilityIdentifier("remove-stop")
+                    }
+                }
+            }
+        }
+    }
+
+    private var recents: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header("Recents")
+            group {
+                ForEach(Array(suggestions.enumerated()), id: \.element.id) { i, p in
+                    if i > 0 { separator }
+                    Button { Task { await pick(TripStop(name: p.name, coordinate: p.coordinate)) } } label: {
+                        line(icon: p.kind == .home ? "house.fill" : p.kind == .work ? "briefcase.fill" : "mappin",
+                             tint: p.kind == .home ? Color(red: 0.13, green: 0.45, blue: 0.92)
+                                 : p.kind == .work ? Color(red: 0.55, green: 0.36, blue: 0.20) : Color.tripRed(.light),
+                             title: p.name, subtitle: p.subtitle)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(adding)
+                    .accessibilityIdentifier("stop-recent")
+                }
+            }
+        }
+    }
+
+    private var results: some View {
+        group {
+            ForEach(Array(search.results.prefix(8).enumerated()), id: \.element) { i, r in
+                if i > 0 { separator }
+                Button { Task { await choose(r) } } label: {
+                    line(icon: "mappin", tint: Color.tripRed(.light), title: r.title, subtitle: r.subtitle)
+                }
+                .buttonStyle(.plain)
+                .disabled(adding)
+                .accessibilityIdentifier("stop-result")
+            }
+        }
+    }
+
+    private func pick(_ stop: TripStop) async {
+        adding = true
+        defer { adding = false }
+        error = nil
+        if let problem = await add(stop) { error = problem } else { dismiss() }
+    }
+
+    private func drop(_ stop: TripStop) async {
+        adding = true
+        defer { adding = false }
+        error = await remove(stop)
     }
 
     private func choose(_ completion: MKLocalSearchCompletion) async {

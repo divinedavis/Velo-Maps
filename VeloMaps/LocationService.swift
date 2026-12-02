@@ -8,6 +8,9 @@ import UIKit
 @MainActor
 final class LocationService: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var fix: CLLocation?
+    /// Which way the phone points, degrees from true north (the home map's beam). nil until
+    /// the compass has a reading it trusts. `-mockHeading 40` sets it for previews and tests.
+    @Published private(set) var heading: Double?
     @Published private(set) var authorized = false
     @Published private(set) var denied = false
     private let manager = CLLocationManager()
@@ -28,12 +31,22 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func start() {
-        if let mock { fix = mock; authorized = true; return }
+        if let mock {
+            fix = mock; authorized = true
+            heading = UserDefaults.standard.number("mockHeading")
+            return
+        }
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .denied, .restricted: denied = true
-        default: authorized = true; manager.startUpdatingLocation()
+        default: authorized = true; manager.startUpdatingLocation(); startHeading()
         }
+    }
+
+    private func startHeading() {
+        guard CLLocationManager.headingAvailable() else { return }
+        manager.headingFilter = 4          // degrees: enough for the beam, not a stream
+        manager.startUpdatingHeading()
     }
 
     /// Navigating: best accuracy, keep going in the background, keep the screen on.
@@ -52,13 +65,22 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
             guard mock == nil else { return }       // -mockLocation: never show "Turn on Location"
             authorized = status == .authorizedWhenInUse || status == .authorizedAlways
             denied = status == .denied || status == .restricted
-            if authorized { manager.startUpdatingLocation() }
+            if authorized { manager.startUpdatingLocation(); startHeading() }
         }
     }
 
     nonisolated func locationManager(_ m: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let last = locations.last, last.horizontalAccuracy >= 0 else { return }
         Task { @MainActor in fix = last }
+    }
+
+    nonisolated func locationManager(_ m: CLLocationManager, didUpdateHeading h: CLHeading) {
+        // A negative accuracy is the compass saying it does not know.
+        let value: Double? = h.headingAccuracy < 0 ? nil : (h.trueHeading >= 0 ? h.trueHeading : h.magneticHeading)
+        Task { @MainActor in
+            guard mock == nil else { return }
+            heading = value
+        }
     }
 
     nonisolated func locationManager(_ m: CLLocationManager, didFailWithError error: Error) {}

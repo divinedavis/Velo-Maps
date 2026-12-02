@@ -3,11 +3,13 @@ import SwiftUI
 /// Alternative looks for two things on the home screen, for the owner to pick from
 /// (12/2: "10 alternative button design for this sheet", "10 alternative icons to the blue
 /// bubble on the map"). Launch options, like `-cardStyle`: `-placeStyle 0…10` for the Places
-/// buttons and `-dotStyle 0…10` for the mark that shows where you are. 0 is the look in use.
+/// buttons and `-dotStyle 0…10` for the mark that shows where you are. 0 is the first look.
+/// The owner's picks (12/2: "I like the beam and pills") are the defaults: Pills and Beam.
 enum HomeStyle {
-    static var place: Int { clamp(UserDefaults.standard.number("placeStyle")) }
-    static var dot: Int { clamp(UserDefaults.standard.number("dotStyle")) }
-    private static func clamp(_ n: Double?) -> Int { min(10, max(0, Int(n ?? 0))) }
+    static let pickedPlace = 3, pickedDot = 9
+    static var place: Int { clamp(UserDefaults.standard.number("placeStyle"), default: pickedPlace) }
+    static var dot: Int { clamp(UserDefaults.standard.number("dotStyle"), default: pickedDot) }
+    private static func clamp(_ n: Double?, default d: Int) -> Int { min(10, max(0, n.map { Int($0) } ?? d)) }
 
     /// How the Places buttons sit in the sheet for a style.
     enum Layout { case row, pills, cards, list }
@@ -20,9 +22,9 @@ enum HomeStyle {
         }
     }
 
-    static let placeNames = ["Circles (now)", "Glass circles", "Rounded squares", "Pills", "Cards", "Rings",
+    static let placeNames = ["Circles (first look)", "Glass circles", "Rounded squares", "Pills", "Cards", "Rings",
                              "Velo red", "List rows", "Glass pills", "Big glass tiles", "Glow"]
-    static let dotNames = ["Blue dot (now)", "Velo arrow", "Pulse", "Car", "Compass", "Glass orb",
+    static let dotNames = ["Blue dot (first look)", "Velo arrow", "Pulse", "Car", "Compass", "Glass orb",
                            "Target", "Pin", "Person", "Beam", "Diamond"]
 }
 
@@ -140,6 +142,9 @@ struct PlaceTileLabel: View {
 /// The mark on the home map that shows where you are, drawn in a style.
 struct YouDot: View {
     let style: Int
+    /// Which way the phone points, in degrees clockwise from the top of the screen (Beam).
+    /// nil when the compass has no reading: the beam is left off rather than pointed anywhere.
+    var facing: Double?
     @Environment(\.colorScheme) private var scheme
     @State private var pulsing = false
 
@@ -199,15 +204,21 @@ struct YouDot: View {
                 .frame(width: 36, height: 36).background(red, in: Circle()).overlay(Circle().stroke(.white, lineWidth: 3))
         case 9:   // Beam: a dot with a cone showing the way you face.
             ZStack {
-                Beam().fill(LinearGradient(colors: [red.opacity(0.0), red.opacity(0.5)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 64, height: 52).offset(y: -26)
+                if let facing {
+                    Beam().fill(LinearGradient(colors: [red.opacity(0.0), red.opacity(0.5)], startPoint: .top, endPoint: .bottom))
+                        .frame(width: 64, height: 52)
+                        // Turns about its point, which sits on the dot.
+                        .rotationEffect(.degrees(facing), anchor: .bottom)
+                        .offset(y: -26)
+                        .animation(.easeOut(duration: 0.25), value: facing)
+                }
                 Circle().fill(red).frame(width: 18, height: 18).overlay(Circle().stroke(.white, lineWidth: 3))
             }
         case 10:  // Diamond.
             RoundedRectangle(cornerRadius: 5, style: .continuous).fill(red).frame(width: 22, height: 22)
                 .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(.white, lineWidth: 3))
                 .rotationEffect(.degrees(45)).frame(width: 34, height: 34)
-        default:  // The blue dot in use now.
+        default:  // The blue dot the app had first.
             Circle().fill(.blue).frame(width: 18, height: 18).overlay(Circle().stroke(.white, lineWidth: 3))
         }
     }

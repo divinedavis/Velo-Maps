@@ -22,11 +22,11 @@ enum Router {
     static let osrmBase = "https://router.project-osrm.org"
     static let trafficBase = URL(string: "https://velomaps.104.236.120.144.sslip.io/route")!
 
-    /// The fastest route (what Start and reroutes use). `via`: a stop on the way (Add Stop).
+    /// The fastest route (what Start and reroutes use). `via`: stops on the way, in order (Add Stop).
     /// `facing`: which way a parked car faces (StartDirection), for a trip that starts parked.
     static func drive(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
                       moving: Moving? = nil, facing: Int? = nil, avoid: [CLLocationCoordinate2D] = [],
-                      via: CLLocationCoordinate2D? = nil) async throws -> Route {
+                      via: [CLLocationCoordinate2D] = []) async throws -> Route {
         guard let best = try await routes(from: from, to: to, name: name, moving: moving, facing: facing,
                                           avoid: avoid, via: via).first else { throw Failure(message: "No route found") }
         return best
@@ -46,11 +46,11 @@ enum Router {
     /// can't be added then, rather than a route that skips it.
     static func routes(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
                        moving: Moving? = nil, facing: Int? = nil, avoid: [CLLocationCoordinate2D] = [],
-                       via: CLLocationCoordinate2D? = nil) async throws -> [Route] {
+                       via: [CLLocationCoordinate2D] = []) async throws -> [Route] {
         if trafficEnabled, let r = try? await traffic(from: from, to: to, name: name, moving: moving, facing: facing,
                                                        avoid: avoid, via: via), !r.isEmpty { return r }
         if let r = try? await osrm(from: from, to: to, name: name, via: via), !r.isEmpty { return r }
-        guard via == nil else { throw Failure(message: "Couldn't add the stop") }
+        guard via.isEmpty else { throw Failure(message: "Couldn't add the stop") }
         return try await apple(from: from, to: to, name: name)
     }
 
@@ -86,14 +86,18 @@ enum Router {
 
     /// The server takes at most this many reported spots (and checks each one).
     static let maxAvoid = 5
+    /// Stops on the way in one trip (the server's MAX_STOPS).
+    static let maxStops = 5
 
     static func trafficURL(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, moving: Moving?, facing: Int? = nil,
-                           avoid: [CLLocationCoordinate2D] = [], via: CLLocationCoordinate2D? = nil) -> URL {
+                           avoid: [CLLocationCoordinate2D] = [], via: [CLLocationCoordinate2D] = []) -> URL {
         var c = URLComponents(url: trafficBase, resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "from", value: String(format: "%.6f,%.6f", from.latitude, from.longitude)),
                         URLQueryItem(name: "to", value: String(format: "%.6f,%.6f", to.latitude, to.longitude))]
-        if let via {
-            c.queryItems!.append(URLQueryItem(name: "via", value: String(format: "%.6f,%.6f", via.latitude, via.longitude)))
+        if !via.isEmpty {
+            // In the order to visit them; the server takes at most `maxStops`.
+            let stops = via.prefix(maxStops).map { String(format: "%.6f,%.6f", $0.latitude, $0.longitude) }
+            c.queryItems!.append(URLQueryItem(name: "via", value: stops.joined(separator: ";")))
         }
         if let moving {
             c.queryItems! += [URLQueryItem(name: "bearing", value: "\(moving.bearing)"),
@@ -128,7 +132,7 @@ enum Router {
 
     static func traffic(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
                         moving: Moving? = nil, facing: Int? = nil, avoid: [CLLocationCoordinate2D] = [],
-                        via: CLLocationCoordinate2D? = nil, timeout: TimeInterval = 8) async throws -> [Route] {
+                        via: [CLLocationCoordinate2D] = [], timeout: TimeInterval = 8) async throws -> [Route] {
         var req = URLRequest(url: trafficURL(from: from, to: to, moving: moving, facing: facing, avoid: avoid, via: via))
         req.timeoutInterval = timeout
         req.setValue(AppSecrets.voiceToken, forHTTPHeaderField: "X-Velo-App")
@@ -140,10 +144,10 @@ enum Router {
     // MARK: OSRM
 
     static func osrm(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
-                     via: CLLocationCoordinate2D? = nil) async throws -> [Route] {
-        let coords = ([from] + (via.map { [$0] } ?? []) + [to])
+                     via: [CLLocationCoordinate2D] = []) async throws -> [Route] {
+        let coords = ([from] + via + [to])
             .map { String(format: "%.6f,%.6f", $0.longitude, $0.latitude) }.joined(separator: ";")
-        let alternatives = via == nil ? "2" : "false"
+        let alternatives = via.isEmpty ? "2" : "false"
         var req = URLRequest(url: URL(string: "\(osrmBase)/route/v1/driving/\(coords)?alternatives=\(alternatives)&overview=full&geometries=geojson&steps=true")!)
         req.setValue("VeloMaps/1.0 (iOS navigation prototype)", forHTTPHeaderField: "User-Agent")
         req.timeoutInterval = 15

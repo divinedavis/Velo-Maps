@@ -26,8 +26,10 @@ GET /route?from=<lat>,<lon>&to=<lat>,<lon>[&via=<lat>,<lon>][&bearing=<0-359>&cl
     passes a closed block is dropped when another one doesn't. If Mapbox finds no route with
     the closures, asked again without them (the trip may start or end inside one).
     "velo_closures": [{"name", "until", "lines": [[[lat, lon], …]]}] — what the app draws.
-    via (owner, 11/28: Add Stop, like Apple Maps): one stop on the way; the route has two legs
-    (Mapbox gives no alternatives for more than two waypoints, so none are asked for).
+    via (owner, 11/28: Add Stop, like Apple Maps): stops on the way, in the order to visit
+    them, "lat,lon" or "lat,lon;lat,lon;…" (owner, 12/2: adding a stop adds one, it no longer
+    replaces the last; at most MAX_STOPS). The route has one leg per stop plus one (Mapbox
+    gives no alternatives for more than two waypoints, so none are asked for).
 
 GET /route/closures   header X-Velo-App: <APP_TOKEN>
     → {"velo_closures": [...]}: every NYC street closure on now, same shape, so the app can
@@ -97,8 +99,19 @@ FACING_TOLERANCE = 90      # ± degrees: which way along the street, not an exac
 FACING_RADIUS = 30         # metres: only the road the car is on, not one a block away
 
 
+MAX_STOPS = 5              # stops on the way in one trip
+
+
+def stops_from(value):
+    """'lat,lon;lat,lon' → [(lat, lon), …], or None when any part is bad or there are too many."""
+    parts = [parse(p) for p in (value or "").split(";")]
+    return parts if parts and all(parts) and len(parts) <= MAX_STOPS else None
+
+
 def directions(a, b, bearing=None, clear=None, points=(), via=None, facing=None):
-    stops = [a] + ([via] if via else []) + [b]
+    # `via`: one stop (lat, lon) or a list of them, in order.
+    vias = [via] if via and isinstance(via[0], (int, float)) else list(via or [])
+    stops = [a] + vias + [b]
     coords = ";".join(f"{p[1]:.6f},{p[0]:.6f}" for p in stops)
     exclude = "ferry,unpaved" + "".join(f",point({p[1]:.6f} {p[0]:.6f})" for p in points)
     q = {"alternatives": "false" if via else "true", "geometries": "geojson", "overview": "full",
@@ -179,7 +192,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, json.dumps(body, separators=(",", ":")).encode(), "application/json")
         q = parse_qs(url.query)
         a, b = parse((q.get("from") or [""])[0]), parse((q.get("to") or [""])[0])
-        via = parse((q.get("via") or [""])[0]) if q.get("via") else None
+        via = stops_from((q.get("via") or [""])[0]) if q.get("via") else None
         if not a or not b or (q.get("via") and not via):
             return self.send(400)
         if not MAPBOX:

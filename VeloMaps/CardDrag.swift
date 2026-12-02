@@ -28,6 +28,22 @@ enum CardDrag {
         return projected > panel / 2
     }
 
+    /// What a drag on the card is, decided when it first moves: up and down opens the trip
+    /// options, sideways looks ahead at the coming turns (owner, 12/2).
+    enum Axis { case vertical, sideways }
+    static func axis(translation: CGSize) -> Axis {
+        abs(translation.width) > abs(translation.height) * 1.3 ? .sideways : .vertical
+    }
+
+    /// A sideways drag let go: right = the next turn, left = the one before (or back to the
+    /// drive). A short, slow nudge is nothing. Uses the predicted end, so a quick flick counts.
+    enum Swipe { case next, previous }
+    static func swipe(translation: CGFloat, predicted: CGFloat) -> Swipe? {
+        if translation > 60 || (translation > 20 && predicted > 160) { return .next }
+        if translation < -60 || (translation < -20 && predicted < -160) { return .previous }
+        return nil
+    }
+
     /// Diminishing travel past the end, like UIScrollView's bounce.
     static func rubberBand(_ overshoot: CGFloat, limit: CGFloat = 60) -> CGFloat {
         guard overshoot > 0 else { return 0 }
