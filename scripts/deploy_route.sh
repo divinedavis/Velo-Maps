@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Deploy the Velo Maps routing service (server/route) to the droplet, with the NYC street index
-# for street closures (build.nosync/closure-streets.json.gz from scripts/build_closure_streets.sh). Secrets come from the
-# Mac keychain (velomaps-mapbox-token, velomaps-tts-app-token) and go to
-# /etc/velomaps-route.env (root:velomaps 0640) via a temp file deleted right after — never git.
-# No Mapbox token in the keychain yet = the service answers 503 and the app uses public OSRM.
+# for street closures (build.nosync/closure-streets.json.gz from scripts/build_closure_streets.sh).
+# It routes on our own Valhalla (velo-routing droplet, private network; server/valhalla). The app
+# token comes from the Mac keychain (velomaps-tts-app-token) and goes to /etc/velomaps-route.env
+# (root:velomaps 0640) via a temp file deleted right after — never git.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 HOST=root@104.236.120.144
@@ -18,9 +18,9 @@ scp -q server/route/velomaps-route.service $HOST:/etc/systemd/system/velomaps-ro
 ENV=$(mktemp); chmod 600 "$ENV"
 trap 'rm -f "$ENV"' EXIT
 {
-  echo "MAPBOX_TOKEN=$(security find-generic-password -s velomaps-mapbox-token -w 2>/dev/null || true)"
+  echo "VALHALLA_URL=http://10.108.0.2:8002"
   echo "APP_TOKEN=$(security find-generic-password -s velomaps-tts-app-token -w)"
-  echo "DAILY_ROUTES=3000"
+  echo "DAILY_ROUTES=20000"
 } > "$ENV"
 scp -q "$ENV" $HOST:/etc/velomaps-route.env
 ssh $HOST "chown root:velomaps /etc/velomaps-route.env && chmod 640 /etc/velomaps-route.env && chown -R root:root /opt/velomaps-route && chmod 755 /opt/velomaps-route && chmod 644 /opt/velomaps-route/*.py /opt/velomaps-route/*.gz 2>/dev/null;  systemctl daemon-reload && systemctl enable --now velomaps-route && systemctl restart velomaps-route"

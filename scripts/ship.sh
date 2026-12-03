@@ -39,8 +39,9 @@ while pgrep -x xcodebuild >/dev/null; do echo "waiting for another xcodebuild…
 stage "1. test coverage"
 python3 -I scripts/check_test_coverage.py
 
-stage "1b. routing server tests (closures, proxy; Mapbox stubbed)"
+stage "1b. server tests (closures, routing proxy, shared reports; router stubbed)"
 python3 -I -m unittest discover -s server/route
+python3 -I -m unittest discover -s server/reports
 
 stage "5a. MetricKit wired"
 grep -q "MXMetricManager.shared.add" VeloMaps/Metrics.swift && grep -q "Metrics.shared.start()" VeloMaps/VeloMapsApp.swift \

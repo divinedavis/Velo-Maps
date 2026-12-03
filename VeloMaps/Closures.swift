@@ -4,7 +4,7 @@ import UIKit
 
 /// A street closure from New York City's permitted-events list (parades, street fairs, block
 /// parties, film shoots that close a street), as our routing server sends it with a route
-/// (owner, 11/28: "the parade should reroute people"). The server already asked Mapbox to
+/// (owner, 11/28: "the parade should reroute people"). The server already asked our router to
 /// avoid these; the app draws them and, mid-drive, reroutes if one comes up ahead.
 struct CityClosure: Equatable {
     /// The event's name as the city lists it ("99th Annual Macys Thanksgiving Day Parade").

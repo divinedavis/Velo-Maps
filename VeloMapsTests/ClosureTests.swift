@@ -38,16 +38,16 @@ struct ClosureTests {
         #expect(c.lines.count == 1, "a one-point line is dropped")
         #expect(c.lines[0][0].latitude == 40.7651 && c.lines[0][1].longitude == -73.9770)
         #expect(c.untilText == "until 12 PM")
-        // Plain OSRM / Mapbox answers have none.
+        // Plain OSRM-style answers have none.
         #expect(try Router.parseRoutes(fixtureData(), destination: "x").allSatisfy { $0.closures.isEmpty })
     }
 
     @Test func reportedSpotsGoToTheServerNewestFive() {
         let a = CLLocationCoordinate2D(latitude: 40.78, longitude: -73.98)
         let b = CLLocationCoordinate2D(latitude: 40.75, longitude: -73.97)
-        #expect(!Router.trafficURL(from: a, to: b, moving: nil).absoluteString.contains("avoid"))
+        #expect(!Router.serverURL(from: a, to: b, moving: nil).absoluteString.contains("avoid"))
         let spots = (0..<7).map { CLLocationCoordinate2D(latitude: 40.7 + Double($0) / 1000, longitude: -73.9) }
-        let url = try! #require(URLComponents(url: Router.trafficURL(from: a, to: b, moving: nil, avoid: spots), resolvingAgainstBaseURL: false))
+        let url = try! #require(URLComponents(url: Router.serverURL(from: a, to: b, moving: nil, avoid: spots), resolvingAgainstBaseURL: false))
         let avoid = try! #require(url.queryItems?.first { $0.name == "avoid" }?.value)
         #expect(avoid.split(separator: ";").count == Router.maxAvoid)
         #expect(avoid.hasPrefix("40.702000,-73.900000") && avoid.hasSuffix("40.706000,-73.900000"))

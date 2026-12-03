@@ -1,18 +1,31 @@
 import Foundation
 import CoreLocation
 
-/// A Police / Accident / Road closed report dropped on the map.
+/// A Police / Accident / Road closed report dropped on the map: yours, or another rider's
+/// from the shared reports service (SharedReports).
 struct RoadReport: Identifiable {
-    let id = UUID()
+    var id = UUID()
     let kind: ReportKind
     let coordinate: CLLocationCoordinate2D
+    /// The shared service's id once it has it (nil offline, in tests and demos).
+    var serverID: String?
+    var mine = true
 }
 
 /// A reported pothole: where it is and how far along the route.
 struct Pothole: Identifiable {
-    let id = UUID()
+    var id = UUID()
     let coordinate: CLLocationCoordinate2D
     let at: CLLocationDistance
+    let mine: Bool
+    var serverID: String?
+}
+
+/// A report marker the rider tapped: asked "Still there?".
+struct ReportQuestion: Identifiable, Equatable {
+    let id: UUID
+    let kind: ReportKind
+    let serverID: String?
     let mine: Bool
 }
 
@@ -259,7 +272,69 @@ final class Trip: ObservableObject {
     /// One tap: drop a pothole where the bus is right now.
     func reportPothole() {
         let (coord, _) = route.position(at: distance)
-        potholes.append(Pothole(coordinate: coord, at: distance, mine: true))
+        let p = Pothole(coordinate: coord, at: distance, mine: true)
+        potholes.append(p)
+        share(.pothole, at: coord, localID: p.id)
+    }
+
+    // MARK: Shared reports
+
+    /// Live: send a report to every rider; remember the server's id so it can be taken back.
+    private func share(_ kind: ReportKind, at c: CLLocationCoordinate2D, localID: UUID) {
+        guard live else { return }
+        Task { @MainActor [weak self] in
+            guard let id = await SharedReports.post(kind, at: c), let self else { return }
+            if let i = potholes.firstIndex(where: { $0.id == localID }) { potholes[i].serverID = id }
+            if let i = reports.firstIndex(where: { $0.id == localID }) { reports[i].serverID = id }
+        }
+    }
+
+    /// Fresh reports from other riders near the road ahead. Yours stay as you made them;
+    /// theirs are replaced by the latest list (so ones taken down disappear). Potholes count
+    /// only on this route (within 25 m of the line), where they can be warned about.
+    func mergeShared(_ remote: [SharedReports.Remote]) {
+        let myIDs = Set(potholes.compactMap { $0.mine ? $0.serverID : nil } + reports.compactMap { $0.mine ? $0.serverID : nil })
+        let theirs = remote.filter { !myIDs.contains($0.id) }
+        var newReports = reports.filter(\.mine)
+        var newPotholes = potholes.filter(\.mine)
+        for r in theirs {
+            guard let kind = r.reportKind else { continue }
+            if kind == .pothole {
+                let at = route.distanceAlong(nearest: r.coordinate)
+                guard route.position(at: at).0.distance(to: r.coordinate) <= 25 else { continue }
+                newPotholes.append(Pothole(id: r.localID, coordinate: r.coordinate, at: at, mine: false, serverID: r.id))
+            } else {
+                newReports.append(RoadReport(id: r.localID, kind: kind, coordinate: r.coordinate, serverID: r.id, mine: false))
+            }
+        }
+        if newReports.map(\.id) != reports.map(\.id) { reports = newReports }
+        if newPotholes.map(\.id) != potholes.map(\.id) { potholes = newPotholes }
+    }
+
+    /// The marker the rider tapped (the ride screen asks "Still there?").
+    @Published var question: ReportQuestion?
+
+    func ask(about id: UUID) {
+        if let r = reports.first(where: { $0.id == id }) {
+            question = ReportQuestion(id: id, kind: r.kind, serverID: r.serverID, mine: r.mine)
+        } else if let p = potholes.first(where: { $0.id == id }) {
+            question = ReportQuestion(id: id, kind: .pothole, serverID: p.serverID, mine: p.mine)
+        }
+    }
+
+    /// Still there: counts as a confirmation (restarts its clock for everyone). Not there:
+    /// gone from this map now, and one vote toward taking it down for everyone (your own
+    /// report comes down at once).
+    func answer(_ q: ReportQuestion, stillThere: Bool) {
+        question = nil
+        if stillThere {
+            let c = reports.first { $0.id == q.id }?.coordinate ?? potholes.first { $0.id == q.id }?.coordinate
+            if live, let c { Task { _ = await SharedReports.post(q.kind, at: c) } }
+            return
+        }
+        reports.removeAll { $0.id == q.id }
+        potholes.removeAll { $0.id == q.id }
+        if live, let id = q.serverID { Task { await SharedReports.gone(id) } }
     }
 
     /// Closest pothole still ahead on the route, if within `range` metres.
@@ -365,7 +440,11 @@ final class Trip: ObservableObject {
         offRoute = false
         wantsDetour = false
         bannerManeuver = nil
-        potholes = []          // positions were along the old line
+        // Distances along the old line no longer apply; the next shared fetch puts other
+        // riders' potholes back on the new route.
+        potholes = potholes.filter(\.mine).map {
+            Pothole(id: $0.id, coordinate: $0.coordinate, at: newRoute.distanceAlong(nearest: $0.coordinate), mine: true, serverID: $0.serverID)
+        }.filter { newRoute.position(at: $0.at).0.distance(to: $0.coordinate) <= 25 }
         if !newRoute.closures.isEmpty || !live { cityClosures = newRoute.closures }
         placeNextStop(after: 0)
         publish(force: true)
@@ -504,7 +583,9 @@ final class Trip: ObservableObject {
     /// route can still leave from here) and ask for a way around it.
     func report(_ kind: ReportKind) {
         let (coord, _) = route.position(at: distance)
-        reports.append(RoadReport(kind: kind, coordinate: coord))
+        let r = RoadReport(kind: kind, coordinate: coord)
+        reports.append(r)
+        share(kind, at: coord, localID: r.id)
         guard kind == .closure, live else { return }
         avoid = Array((avoid + [route.position(at: min(route.length, distance + Self.closedAhead)).0]).suffix(Router.maxAvoid))
         wantsDetour = true

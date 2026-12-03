@@ -151,10 +151,10 @@ struct StartDirectionTests {
 
     @Test func aParkedGuessGoesToTheServerAsFacing() {
         let a = CLLocationCoordinate2D(latitude: 40.78, longitude: -73.98), b = CLLocationCoordinate2D(latitude: 40.69, longitude: -73.99)
-        let parked = Router.trafficURL(from: a, to: b, moving: nil, facing: 270).absoluteString
+        let parked = Router.serverURL(from: a, to: b, moving: nil, facing: 270).absoluteString
         #expect(parked.hasSuffix("&facing=270") && !parked.contains("bearing"))
         // A moving car's course wins.
-        let moving = Router.trafficURL(from: a, to: b, moving: Router.Moving(course: 90, speed: 8), facing: 270).absoluteString
+        let moving = Router.serverURL(from: a, to: b, moving: Router.Moving(course: 90, speed: 8), facing: 270).absoluteString
         #expect(moving.contains("bearing=90") && !moving.contains("facing"))
     }
 }

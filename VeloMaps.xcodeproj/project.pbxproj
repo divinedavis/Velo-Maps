@@ -47,11 +47,13 @@
 		54DE6BF85F6F4D3E02AD76F4 /* cue-in-1-3-miles.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = B3E33F3FAF4A874440BDC5F6 /* cue-in-1-3-miles.mp3 */; };
 		5519AD4A554DA98AC6F959E4 /* cue-in-0-3-miles.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 65B2A21669B30CE375B3D013 /* cue-in-0-3-miles.mp3 */; };
 		58BF47D8EE63F7963E3F76F3 /* Metrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41813ECBD67C820C8DF8CF98 /* Metrics.swift */; };
+		58EB198A3EFD6A92C36C7293 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 60E83B3F1D3B2240F58651D2 /* PrivacyInfo.xcprivacy */; };
 		5A913936D21DD59C0A8677C5 /* Trip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CD8CAD55B97849D3C6F5C96 /* Trip.swift */; };
 		5B2D53144797D934220E9E5E /* Route.swift in Sources */ = {isa = PBXBuildFile; fileRef = E59DFE1A61C6B95197EE6035 /* Route.swift */; };
 		5B3454E05C93F19B200E6DB8 /* cue-in-300-feet.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 639C9DAE501F204B83E1FA96 /* cue-in-300-feet.mp3 */; };
 		5B67C5F05913D5B1F61B21FC /* voice_cues.json in Resources */ = {isa = PBXBuildFile; fileRef = 8C1B3DB863EB563F650C63B7 /* voice_cues.json */; };
 		5D4D3ED8DD248F70F614ECBB /* ClosureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16098719CB62C54086E2257 /* ClosureTests.swift */; };
+		5E7FE4D2B7337E2C4651F7E2 /* ValhallaRouteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28FE8CD09A2AA0262678A9D9 /* ValhallaRouteTests.swift */; };
 		5EA8873A645ACF8C6E9BED97 /* PlacesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58AC9F4A77C1925CFA7BCFA2 /* PlacesTests.swift */; };
 		5F15E0775F6F02056D863DB3 /* AppIntentsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D40994AB6FD6FC227330BE /* AppIntentsUITests.swift */; };
 		636735F11441A21259148A94 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6E9F700D58E702F1719CC20 /* HomeView.swift */; };
@@ -95,6 +97,7 @@
 		AEE2989524F6D6CF6F57291E /* cue-arriving-at-your-stop-columbus-av-w-96-st.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = DE1F27481046F152E05410B1 /* cue-arriving-at-your-stop-columbus-av-w-96-st.mp3 */; };
 		AF38B6DF9DE7F81437657ACF /* cue-in-400-feet.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 963F27CB7959F9C5E0ECEF77 /* cue-in-400-feet.mp3 */; };
 		B320BD10668E8864E418099D /* LiveActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 508FDC3D28B58B643BB376FC /* LiveActivityTests.swift */; };
+		B48272707CF38E8A97127D38 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 92B482AB71372DECCC2D80FE /* PrivacyInfo.xcprivacy */; };
 		B511CD312B0628EBB2B7561C /* cue-in-1-4-miles.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = CF5EF4817A96247E4FC4190B /* cue-in-1-4-miles.mp3 */; };
 		B83B38D2C033D4496EBA3823 /* VeloMapsWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F088744FC9FEC821EFAC7171 /* VeloMapsWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B8A223A737551CEA4D6748DC /* cue-pothole-ahead.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 3C838A258E403389EFC4EEA0 /* cue-pothole-ahead.mp3 */; };
@@ -102,6 +105,7 @@
 		BEAA49FC72CB24D0F4CA4DE4 /* WidgetPlaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E25F31899FB3D8E6AC743E /* WidgetPlaces.swift */; };
 		BFDA41BAC2A1835D4D4F7D3F /* TripTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 539BEDEE5378DF3DE173F9C2 /* TripTime.swift */; };
 		C116C162B6ED7B90AC005CA2 /* RideScreenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A9FF142C594E6A0D9C4E123 /* RideScreenUITests.swift */; };
+		C4222E7D49AEAAE0AAFFC988 /* valhalla_hh_drive.json in Resources */ = {isa = PBXBuildFile; fileRef = 77306DFB4B25A980777DF9C1 /* valhalla_hh_drive.json */; };
 		C568B695F0B3320D8FEC9255 /* MapsSchemaIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E0C40EDC3BDC4E81E0793AA /* MapsSchemaIntents.swift */; };
 		C57FCF633091E3E4CF2DB602 /* CurrentRoadLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F82542A3955B45288349195 /* CurrentRoadLabel.swift */; };
 		C5BA92DB7A908483E687DE21 /* cue-in-900-feet.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 5052917378725D57D45990D2 /* cue-in-900-feet.mp3 */; };
@@ -126,6 +130,7 @@
 		E3B26BD9EA4B8BEE2FC8308E /* cue-turn-right-onto-west-72nd-street.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = B52417DE787BF88ED7B6F105 /* cue-turn-right-onto-west-72nd-street.mp3 */; };
 		E4B1D4ECB691315CB9A29C3E /* CardDrag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58638E7E4637459B890F2932 /* CardDrag.swift */; };
 		E56EF6424EF30B28A7CB921E /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD48A387561B5C9BA8A43F2E /* Settings.swift */; };
+		E66403BE4AEEC9DB4E917585 /* SharedReportsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70FFFC361326AEFF7CFF2572 /* SharedReportsTests.swift */; };
 		E80AFF314EE51D908F61DAEB /* SpeedLimitCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E2739A749881708B3B6DC03 /* SpeedLimitCache.swift */; };
 		E9F25F5F6DDA46FE3A987EC3 /* VoiceCueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF40C3B07DE63DD8561EC4C7 /* VoiceCueTests.swift */; };
 		EC23C54C85E2C355F28120F3 /* cue-in-1-9-miles.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 64D6C5F6CEFADA2DCD6149A9 /* cue-in-1-9-miles.mp3 */; };
@@ -134,6 +139,7 @@
 		EDBB5E85D2493D34AB1B7851 /* SystemSurfacesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C2C6CE1D6C796A53EB27F49 /* SystemSurfacesUITests.swift */; };
 		EDD9340B0BC420E8645A20CE /* ReportMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2508B8D1102329ADD59647AD /* ReportMenu.swift */; };
 		F6CAB96C392174BDAC05F726 /* AppModel+Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AEC90A96AA388B79EC07912 /* AppModel+Intents.swift */; };
+		FBC813A15F91E488D0CBC964 /* SharedReports.swift in Sources */ = {isa = PBXBuildFile; fileRef = 078988CEAB08C13009F2D027 /* SharedReports.swift */; };
 		FCFF17518389098CB3EF78A0 /* AccessibilityAuditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F83616889070531F0DC14C2 /* AccessibilityAuditTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -185,6 +191,7 @@
 /* Begin PBXFileReference section */
 		00DEE13CF178E984942AB9C1 /* cue-in-0-5-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-0-5-miles.mp3"; sourceTree = "<group>"; };
 		035EF1FE0F80811684B34E0C /* Places.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Places.swift; sourceTree = "<group>"; };
+		078988CEAB08C13009F2D027 /* SharedReports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedReports.swift; sourceTree = "<group>"; };
 		091E7C170F3A45BD260B99AE /* HomeStyleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeStyleTests.swift; sourceTree = "<group>"; };
 		0A4A90742080313C38247D85 /* StartDirectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartDirectionTests.swift; sourceTree = "<group>"; };
 		0CD8CAD55B97849D3C6F5C96 /* Trip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trip.swift; sourceTree = "<group>"; };
@@ -199,6 +206,7 @@
 		232859A67D56746938C1074F /* SpeedLimits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedLimits.swift; sourceTree = "<group>"; };
 		2472BFD92AE37F3B96F0BD10 /* HomeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeUITests.swift; sourceTree = "<group>"; };
 		2508B8D1102329ADD59647AD /* ReportMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportMenu.swift; sourceTree = "<group>"; };
+		28FE8CD09A2AA0262678A9D9 /* ValhallaRouteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ValhallaRouteTests.swift; sourceTree = "<group>"; };
 		2CAC166C8F17C07E8B45B5B2 /* cue-turn-left-onto-riverside-drive.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-turn-left-onto-riverside-drive.mp3"; sourceTree = "<group>"; };
 		2E00A2D804A5AB9A17174E8E /* TripActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripActions.swift; sourceTree = "<group>"; };
 		2E2739A749881708B3B6DC03 /* SpeedLimitCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedLimitCache.swift; sourceTree = "<group>"; };
@@ -237,6 +245,7 @@
 		5DF3BE37EF21F00D39B44174 /* DeepLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLink.swift; sourceTree = "<group>"; };
 		5F99356A7357375F7B849983 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5FF4CB7B970A006FB2296FB0 /* cue-in-0-9-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-0-9-miles.mp3"; sourceTree = "<group>"; };
+		60E83B3F1D3B2240F58651D2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		639C9DAE501F204B83E1FA96 /* cue-in-300-feet.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-300-feet.mp3"; sourceTree = "<group>"; };
 		64D6C5F6CEFADA2DCD6149A9 /* cue-in-1-9-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-9-miles.mp3"; sourceTree = "<group>"; };
 		65B2A21669B30CE375B3D013 /* cue-in-0-3-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-0-3-miles.mp3"; sourceTree = "<group>"; };
@@ -246,11 +255,13 @@
 		6C2C6CE1D6C796A53EB27F49 /* SystemSurfacesUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSurfacesUITests.swift; sourceTree = "<group>"; };
 		6DB637C58A466E35D35C74FF /* TurnBanners.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnBanners.swift; sourceTree = "<group>"; };
 		6DDD6068C1DCCDB983AA198D /* VeloMaps.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = VeloMaps.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		70FFFC361326AEFF7CFF2572 /* SharedReportsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedReportsTests.swift; sourceTree = "<group>"; };
 		712BF56AE1A9170B2A4940D3 /* cue-in-1-5-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-5-miles.mp3"; sourceTree = "<group>"; };
 		7308FE227F042D1390486D35 /* DemoDrive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoDrive.swift; sourceTree = "<group>"; };
 		7493EAB4777B9A09368449F8 /* VeloMapsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeloMapsApp.swift; sourceTree = "<group>"; };
 		7688E8BCFEE08F7604D6E883 /* TripTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripTimeTests.swift; sourceTree = "<group>"; };
 		7717493AC18B33FE44A9369E /* CardDragTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDragTests.swift; sourceTree = "<group>"; };
+		77306DFB4B25A980777DF9C1 /* valhalla_hh_drive.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = valhalla_hh_drive.json; sourceTree = "<group>"; };
 		79FDAEF3917C62AA16561C1F /* cue-arrive-at-west-96th-street.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-arrive-at-west-96th-street.mp3"; sourceTree = "<group>"; };
 		7C2C4B93EF1229644CD747E0 /* cue-your-stop-is-next-columbus-av-w-96-st.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-your-stop-is-next-columbus-av-w-96-st.mp3"; sourceTree = "<group>"; };
 		7C708CC86B357FBB2401F335 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -271,6 +282,7 @@
 		8F82542A3955B45288349195 /* CurrentRoadLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentRoadLabel.swift; sourceTree = "<group>"; };
 		8F8CB80ABF5E91477657E6B7 /* cue-in-0-8-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-0-8-miles.mp3"; sourceTree = "<group>"; };
 		901075BFF9A32C15BBDDE4B2 /* cue-take-the-ramp-to-ny-9a-north.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-take-the-ramp-to-ny-9a-north.mp3"; sourceTree = "<group>"; };
+		92B482AB71372DECCC2D80FE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		9342AC12EDD7DE91700AD1C6 /* HomeSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSearch.swift; sourceTree = "<group>"; };
 		963F27CB7959F9C5E0ECEF77 /* cue-in-400-feet.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-400-feet.mp3"; sourceTree = "<group>"; };
 		974099027116285AB33F43CB /* cue-in-1-2-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-2-miles.mp3"; sourceTree = "<group>"; };
@@ -362,12 +374,15 @@
 				B3C7EDF41AAB6727C6F5296F /* RouteTests.swift */,
 				5B651899353F0285E30BC193 /* RoutingTests.swift */,
 				FF344E6EB1755D45BD406969 /* SettingsTests.swift */,
+				70FFFC361326AEFF7CFF2572 /* SharedReportsTests.swift */,
 				194AC502DDF0944439775788 /* SmoothTurnTests.swift */,
 				52EC3CAA5A571431A6A62E66 /* SpeedLimitCacheTests.swift */,
 				6A9AC6978F33601402643A5B /* SpeedLimitTests.swift */,
 				0A4A90742080313C38247D85 /* StartDirectionTests.swift */,
 				7688E8BCFEE08F7604D6E883 /* TripTimeTests.swift */,
 				513621CC0C17E2F7655ECD61 /* TurnPreviewTests.swift */,
+				77306DFB4B25A980777DF9C1 /* valhalla_hh_drive.json */,
+				28FE8CD09A2AA0262678A9D9 /* ValhallaRouteTests.swift */,
 				FF40C3B07DE63DD8561EC4C7 /* VoiceCueTests.swift */,
 			);
 			path = VeloMapsTests;
@@ -399,6 +414,7 @@
 			children = (
 				458F1DEBB067862AC19993D8 /* Info.plist */,
 				8437E4384373049CDABB62A3 /* NavLiveActivity.swift */,
+				60E83B3F1D3B2240F58651D2 /* PrivacyInfo.xcprivacy */,
 				392747DDD5333D1DC95ACE53 /* RecentPlacesWidget.swift */,
 				8B9EDEE6BDB722DFBECABBF1 /* SearchControl.swift */,
 				BF76B5EEFEDB9AE52F656187 /* VeloMapsWidgets.entitlements */,
@@ -427,11 +443,13 @@
 				41813ECBD67C820C8DF8CF98 /* Metrics.swift */,
 				035EF1FE0F80811684B34E0C /* Places.swift */,
 				868B047B581941CA3316D432 /* Pothole.swift */,
+				92B482AB71372DECCC2D80FE /* PrivacyInfo.xcprivacy */,
 				35690661AC6F1D578D8F5BF4 /* Readability.swift */,
 				2508B8D1102329ADD59647AD /* ReportMenu.swift */,
 				E59DFE1A61C6B95197EE6035 /* Route.swift */,
 				A9EA014A1B1A9F1B89B4E58F /* Router.swift */,
 				DD48A387561B5C9BA8A43F2E /* Settings.swift */,
+				078988CEAB08C13009F2D027 /* SharedReports.swift */,
 				2E2739A749881708B3B6DC03 /* SpeedLimitCache.swift */,
 				232859A67D56746938C1074F /* SpeedLimits.swift */,
 				2E57576A11A5A55041C49DF1 /* SpeedLimitSign.swift */,
@@ -599,6 +617,7 @@
 			buildConfigurationList = 9D76A2EF4323685B6E2CB04A /* Build configuration list for PBXNativeTarget "VeloMapsWidgets" */;
 			buildPhases = (
 				FE7533953D41370D8952E145 /* Sources */,
+				278A9A021C5A54A48E8CC971 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -688,11 +707,20 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		278A9A021C5A54A48E8CC971 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				58EB198A3EFD6A92C36C7293 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CBC636658151CFC9FD182E8D /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				D085146A65901C12CE5FB1DB /* Assets.xcassets in Resources */,
+				B48272707CF38E8A97127D38 /* PrivacyInfo.xcprivacy in Resources */,
 				52CAF0FDBD6BA4AF8679A1B8 /* cue-2-stops-to-go-your-stop-is-columbus-av-w-96-st.mp3 in Resources */,
 				DDCA2370E082FD5E6246DAC4 /* cue-arrive-at-columbus-av-w-96-st.mp3 in Resources */,
 				52D3D4045C067B00B5AD6B7B /* cue-arrive-at-west-96th-street.mp3 in Resources */,
@@ -744,6 +772,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CFFE978F06B90F6B58D19DB5 /* osrm_hh_drive.json in Resources */,
+				C4222E7D49AEAAE0AAFFC988 /* valhalla_hh_drive.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -795,6 +824,7 @@
 				5B2D53144797D934220E9E5E /* Route.swift in Sources */,
 				EDAA7E27CCFFE2E103B67F68 /* Router.swift in Sources */,
 				E56EF6424EF30B28A7CB921E /* Settings.swift in Sources */,
+				FBC813A15F91E488D0CBC964 /* SharedReports.swift in Sources */,
 				E80AFF314EE51D908F61DAEB /* SpeedLimitCache.swift in Sources */,
 				804BAA36E7EF6CBBCB27F613 /* SpeedLimitSign.swift in Sources */,
 				705A7261D655A93638D4BAF0 /* SpeedLimits.swift in Sources */,
@@ -834,12 +864,14 @@
 				9A67867BBDE7505EB1B3E2D4 /* RouteTests.swift in Sources */,
 				BDA15A9CE1F08F6E71993A9F /* RoutingTests.swift in Sources */,
 				7BE3F1575CAB06A746D96ED6 /* SettingsTests.swift in Sources */,
+				E66403BE4AEEC9DB4E917585 /* SharedReportsTests.swift in Sources */,
 				7FE8889554A24FA74924A4B0 /* SmoothTurnTests.swift in Sources */,
 				6A1A5DD6EB3103FEFEF22427 /* SpeedLimitCacheTests.swift in Sources */,
 				1AF21EBDCC2910776ADAF6C5 /* SpeedLimitTests.swift in Sources */,
 				3DCAAB8866A848043DBB7A8B /* StartDirectionTests.swift in Sources */,
 				0FB15959489F6A6FF8F3C9CE /* TripTimeTests.swift in Sources */,
 				8AD26158A6F359EC314DE62F /* TurnPreviewTests.swift in Sources */,
+				5E7FE4D2B7337E2C4651F7E2 /* ValhallaRouteTests.swift in Sources */,
 				E9F25F5F6DDA46FE3A987EC3 /* VoiceCueTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

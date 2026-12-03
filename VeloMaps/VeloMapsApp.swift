@@ -205,6 +205,18 @@ struct RideScreen: View {
             .padding(.horizontal, 10)
             .animation(.spring(response: 0.38, dampingFraction: 0.86), value: trip.bannerManeuver?.id)
         }
+        // Tapped a report marker: confirm it for everyone, or say it's gone.
+        .confirmationDialog(trip.question.map { questionTitle($0) } ?? "",
+                            isPresented: Binding(get: { trip.question != nil }, set: { if !$0 { trip.question = nil } }),
+                            titleVisibility: .visible, presenting: trip.question) { q in
+            if q.mine {
+                Button("Remove my report", role: .destructive) { trip.answer(q, stillThere: false) }
+            } else {
+                Button("Still there") { trip.answer(q, stillThere: true) }
+                Button("Not there anymore", role: .destructive) { trip.answer(q, stillThere: false) }
+            }
+            Button("Cancel", role: .cancel) { trip.question = nil }
+        }
         .onAppear {
             if trip.startPotholeTap { reportPothole(keepToast: true) }
             if trip.startReportMenu {
@@ -226,6 +238,10 @@ struct RideScreen: View {
         case 5: TurnBannerThen(trip: trip)
         default: EmptyView()
         }
+    }
+
+    private func questionTitle(_ q: ReportQuestion) -> String {
+        q.mine ? "Your \(q.kind.rawValue.lowercased()) report" : "\(q.kind.rawValue) — still there?"
     }
 
     private func reportPothole(keepToast: Bool = false) {

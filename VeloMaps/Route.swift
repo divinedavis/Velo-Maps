@@ -117,6 +117,9 @@ struct Route {
     private var sampleRight: [CLLocationDirection] = []
     /// Expected travel time for the whole route (seconds), from the router; nil = estimate.
     var duration: Double?
+    /// `duration` includes today's traffic (Apple's directions). Our own router's times don't,
+    /// so faster-route checks only compare traffic-aware times.
+    var trafficAware = false
     /// Live-traffic routes: New York City street closures near the trip that the route was
     /// planned around (CityClosure); drawn on the map, and checked ahead while driving.
     var closures: [CityClosure] = []
@@ -321,6 +324,13 @@ struct Route {
             if current.count > 1 { paths.append(current) }
         }
         return paths
+    }
+
+    /// The line from `distance` for the next `metres` (where the car is going next).
+    func points(from distance: CLLocationDistance, metres: CLLocationDistance) -> [CLLocationCoordinate2D] {
+        let start = position(at: distance).0
+        let rest = zip(points, cumulative).filter { $0.1 > distance && $0.1 <= distance + metres }.map(\.0)
+        return [start] + rest
     }
 
     /// Position and travel heading at `distance` metres along the route.

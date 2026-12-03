@@ -1,14 +1,14 @@
 import Foundation
 import CoreLocation
 
-/// Posted speed limits along a live route, from OpenStreetMap `maxspeed` tags (Overpass API),
-/// cached on the phone by ~1 km tile for 30 days (SpeedLimitCache) so roads already driven
-/// need no request. Each 30 m of the route takes the limit of the
-/// tagged road within 18 m that runs the same way (so a cross street at an intersection
-/// doesn't count). Where OSM has no limit, nothing is shown. The public Overpass servers are
-/// sometimes at capacity — then the sign just stays hidden.
+/// Posted speed limits along a live route, from OpenStreetMap `maxspeed` tags in our own tiles
+/// (built by scripts/build_speed_limit_tiles.sh, served from our droplet), cached on the phone
+/// by ~1 km tile for 30 days (SpeedLimitCache) so roads already driven need no request. Each
+/// 30 m of the route takes the limit of the tagged road within 18 m that runs the same way (so
+/// a cross street at an intersection doesn't count). Where OSM has no limit, or outside the
+/// tiles' area, nothing is shown. (The public Overpass API was the fallback until 12/3; its
+/// usage policy doesn't allow an app's traffic.)
 enum SpeedLimits {
-    static let endpoint = URL(string: "https://overpass-api.de/api/interpreter")!
     /// Our own tiles (NYC, built from OSM by scripts/build_speed_limit_tiles.sh, served from
     /// the DigitalOcean droplet). Temporary sslip.io host until Velo Maps has a domain.
     static let tileServer = URL(string: "https://velomaps.104.236.120.144.sslip.io/speedlimits/v1/")!
@@ -18,16 +18,12 @@ enum SpeedLimits {
         return match(route, ways: ways)
     }
 
-    /// Our tile server first (NYC); any tile it doesn't have goes to the public Overpass API.
+    /// Our tile server; a tile it doesn't serve (outside the area) stays uncached.
     static func fetch(_ tiles: [SpeedLimitCache.Tile]) async -> [SpeedLimitCache.Tile: [OverpassWay]] {
         var out: [SpeedLimitCache.Tile: [OverpassWay]] = [:]
         await withTaskGroup(of: (SpeedLimitCache.Tile, [OverpassWay]?).self) { group in
             for t in tiles { group.addTask { (t, await ownTile(t)) } }
             for await (t, ways) in group { if let ways { out[t] = ways } }
-        }
-        let rest = tiles.filter { out[$0] == nil }
-        if !rest.isEmpty, let ways = await overpass(rest) {
-            for t in rest { out[t] = ways }          // the cache keeps each tile's own roads
         }
         return out
     }
@@ -40,31 +36,6 @@ enum SpeedLimits {
               (resp as? HTTPURLResponse)?.statusCode == 200,
               let json = try? JSONDecoder().decode(OverpassResponse.self, from: data) else { return nil }
         return json.ways
-    }
-
-    /// One Overpass request for a batch of tiles; up to 3 tries (2 s, 5 s backoff) because the
-    /// public servers are often "at capacity". nil = gave up (those tiles stay uncached).
-    static func overpass(_ tiles: [SpeedLimitCache.Tile]) async -> [OverpassWay]? {
-        let parts = tiles.map { t in
-            let b = t.bounds
-            return String(format: "way[highway][maxspeed](%.5f,%.5f,%.5f,%.5f);", b.south, b.west, b.north, b.east)
-        }.joined()
-        let query = "[out:json][timeout:25];(\(parts));out tags geom;"
-        for (attempt, wait) in [0.0, 2, 5].enumerated() {
-            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-            var req = URLRequest(url: endpoint)
-            req.httpMethod = "POST"
-            req.setValue("VeloMaps/1.0 (iOS navigation prototype)", forHTTPHeaderField: "User-Agent")
-            req.httpBody = "data=\(query.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")".data(using: .utf8)
-            req.timeoutInterval = 30
-            if let (data, resp) = try? await URLSession.shared.data(for: req),
-               (resp as? HTTPURLResponse)?.statusCode == 200,
-               let json = try? JSONDecoder().decode(OverpassResponse.self, from: data) {
-                return json.elements
-            }
-            _ = attempt
-        }
-        return nil
     }
 
     /// Route + tagged ways → limit changes along the route. Separate for tests.

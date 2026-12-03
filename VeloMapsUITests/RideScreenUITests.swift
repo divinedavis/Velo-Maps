@@ -43,6 +43,24 @@ final class RideScreenUITests: XCTestCase {
         XCTAssertTrue(recenter.waitForExistence(timeout: 3), "panning the map should show Recenter")
     }
 
+    /// Tap another rider's report on the map: "Still there?" (owner, 12/3: reports are shared
+    /// with every rider). "Not there anymore" takes it off the map.
+    func testTappingAReportAsksIfItsStillThere() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo", "drive", "-paused", "YES", "-demoReports", "YES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["end-ride"].waitForExistence(timeout: 10))
+        let police = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Police'")).firstMatch
+        XCTAssertTrue(police.waitForExistence(timeout: 5), "no police marker")
+        police.tap()
+        let gone = app.buttons["Not there anymore"]
+        XCTAssertTrue(gone.waitForExistence(timeout: 3), "no Still there? question")
+        XCTAssertTrue(app.buttons["Still there"].exists)
+        gone.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: police)
+        waitForExpectations(timeout: 3)
+    }
+
     /// One tap on End ride ends it (owner, 11/22: it used to need a 0.9 s hold).
     func testOneTapOnEndRideEndsTheRide() {
         let app = XCUIApplication()

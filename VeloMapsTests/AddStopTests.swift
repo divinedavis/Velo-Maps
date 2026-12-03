@@ -18,17 +18,17 @@ struct AddStopTests {
     @Test func theStopGoesToTheServerOnlyWhenThereIsOne() throws {
         let a = CLLocationCoordinate2D(latitude: 40.78, longitude: -73.98)
         let b = CLLocationCoordinate2D(latitude: 40.69, longitude: -73.99)
-        let plain = try #require(URLComponents(url: Router.trafficURL(from: a, to: b, moving: nil), resolvingAgainstBaseURL: false))
+        let plain = try #require(URLComponents(url: Router.serverURL(from: a, to: b, moving: nil), resolvingAgainstBaseURL: false))
         #expect(plain.queryItems?.contains { $0.name == "via" } == false)
         let via = CLLocationCoordinate2D(latitude: 40.7484, longitude: -73.9857)
-        let url = try #require(URLComponents(url: Router.trafficURL(from: a, to: b, moving: nil, via: [via]), resolvingAgainstBaseURL: false))
+        let url = try #require(URLComponents(url: Router.serverURL(from: a, to: b, moving: nil, via: [via]), resolvingAgainstBaseURL: false))
         #expect(url.queryItems?.first { $0.name == "via" }?.value == "40.748400,-73.985700")
         // Several stops go in the order to visit them (owner, 12/2: a stop adds, it does not replace).
         let second = CLLocationCoordinate2D(latitude: 40.73, longitude: -73.99)
-        let two = try #require(URLComponents(url: Router.trafficURL(from: a, to: b, moving: nil, via: [via, second]), resolvingAgainstBaseURL: false))
+        let two = try #require(URLComponents(url: Router.serverURL(from: a, to: b, moving: nil, via: [via, second]), resolvingAgainstBaseURL: false))
         #expect(two.queryItems?.first { $0.name == "via" }?.value == "40.748400,-73.985700;40.730000,-73.990000")
         let many = Array(repeating: via, count: Router.maxStops + 3)
-        let capped = try #require(URLComponents(url: Router.trafficURL(from: a, to: b, moving: nil, via: many), resolvingAgainstBaseURL: false))
+        let capped = try #require(URLComponents(url: Router.serverURL(from: a, to: b, moving: nil, via: many), resolvingAgainstBaseURL: false))
         #expect(capped.queryItems?.first { $0.name == "via" }?.value?.split(separator: ";").count == Router.maxStops)
     }
 

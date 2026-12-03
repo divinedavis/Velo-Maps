@@ -4,23 +4,25 @@ import MapKit
 
 /// Real driving routes for live navigation (owner, 11/8: "i have to test it in real time").
 ///
-/// Each request asks for the best route plus up to 2 alternatives and the app takes the fastest
-/// (owner, 11/9). Sources, in order:
-///  1. Our droplet's /route proxy → Mapbox driving-traffic: live traffic and incidents, and the
-///     same OSRM-style steps (sign wording, exits, lanes). Daily request cap on the server;
-///     503 until a Mapbox token is configured, 429 over the cap.
-///  2. The public OSRM demo server (no traffic; testing only, rate-limited).
-///  3. Apple's MKDirections (traffic-aware times, but no sign wording or lanes).
-/// Requests are bounded: one per Start, reroutes ≥ 15 s apart, faster-route checks 1–3 min apart
-/// (FasterRoute.Policy).
+/// Two sources, asked together (owner, 12/3: Apple's directions plus our own server, after
+/// Mapbox's terms ruled it out):
+///  * Apple's MKDirections: today's traffic and up to 3 routes, free — but no sign wording,
+///    exits or lanes, no stops on the way, and no say in which way the route starts.
+///  * Our server (/route → our Valhalla on OpenStreetMap data, NY/NJ/CT): sign wording,
+///    exits and lanes, starts the way the car is going or facing, goes around NYC street
+///    closures and the rider's Road closed reports, and takes stops — but no traffic.
+/// The trip drives Apple's fastest route when it fits (no closure or reported spot on it,
+/// starts the way the car points), matched onto our map (/route/match) for the sign wording
+/// and lanes; otherwise our server's route. Requests are bounded: two per Start, reroutes
+/// ≥ 15 s apart, faster-route checks 1–3 min apart (FasterRoute.Policy).
 enum Router {
     struct Failure: Error, LocalizedError {
         let message: String
         var errorDescription: String? { message }
     }
 
-    static let osrmBase = "https://router.project-osrm.org"
-    static let trafficBase = URL(string: "https://velomaps.104.236.120.144.sslip.io/route")!
+    static let serverBase = URL(string: "https://velomaps.104.236.120.144.sslip.io/route")!
+    static let matchURL = URL(string: "https://velomaps.104.236.120.144.sslip.io/route/match")!
 
     /// The fastest route (what Start and reroutes use). `via`: stops on the way, in order (Add Stop).
     /// `facing`: which way a parked car faces (StartDirection), for a trip that starts parked.
@@ -39,30 +41,54 @@ enum Router {
         try await drive(from: fix.coordinate, to: to, name: name, moving: departure.moving, facing: departure.facing)
     }
 
-    /// The best route and up to 2 alternatives, fastest first. `avoid`: spots the rider
-    /// reported closed (only the live-traffic source can avoid them; the server also avoids
-    /// New York City's own street closures, see CityClosure).
-    /// With a stop (`via`), Apple's directions can't help (no stops on the way): the stop
-    /// can't be added then, rather than a route that skips it.
+    /// The route to drive first, then the others (Apple's alternates, then ours), each carrying
+    /// the city street closures near the trip. `enrich`: match the first onto our map for sign
+    /// wording and lanes (faster-route checks skip it and match only the one they switch to).
     static func routes(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
                        moving: Moving? = nil, facing: Int? = nil, avoid: [CLLocationCoordinate2D] = [],
-                       via: [CLLocationCoordinate2D] = []) async throws -> [Route] {
-        if trafficEnabled, let r = try? await traffic(from: from, to: to, name: name, moving: moving, facing: facing,
-                                                       avoid: avoid, via: via), !r.isEmpty { return r }
-        if let r = try? await osrm(from: from, to: to, name: name, via: via), !r.isEmpty { return r }
-        guard via.isEmpty else { throw Failure(message: "Couldn't add the stop") }
-        return try await apple(from: from, to: to, name: name)
+                       via: [CLLocationCoordinate2D] = [], timeout: TimeInterval = 8,
+                       enrich: Bool = true) async throws -> [Route] {
+        async let oursAsk: [Route]? = serverEnabled
+            ? (try? await ours(from: from, to: to, name: name, moving: moving, facing: facing, avoid: avoid, via: via, timeout: timeout))
+            : nil
+        async let applesAsk: [Route]? = via.isEmpty ? (try? await apple(from: from, to: to, name: name)) : nil
+        let ours = await oursAsk ?? [], apples = await applesAsk ?? []
+        let closures = ours.first?.closures ?? []
+        let apple = apples.map { r -> Route in var r = r; r.closures = closures; return r }
+        let heading = moving.map { (Double($0.bearing), 60.0) } ?? facing.map { (Double($0), 100.0) }
+        if let i = apple.firstIndex(where: { fits($0, avoid: avoid, closures: closures, heading: heading) }) {
+            var first = apple[i]
+            if enrich, serverEnabled, let m = await matched(first, name: name, timeout: timeout) { first = m }
+            return [first] + apple.enumerated().filter { $0.offset != i }.map(\.element) + ours
+        }
+        if !ours.isEmpty { return ours + apple }
+        if !apple.isEmpty { return apple }       // nothing fits, nothing better: still a way there
+        throw Failure(message: via.isEmpty ? "No route found" : "Couldn't add the stop")
     }
 
-    /// Off under tests, the scripted demo and fixed-location UI tests (tests must never spend
-    /// the Mapbox allowance), and without the app token.
-    static var trafficEnabled: Bool {
+    /// Apple's route can be driven as is: no city closure or reported spot on it, and it starts
+    /// within `heading.1`° of where the car points (the first 40 m).
+    static func fits(_ r: Route, avoid: [CLLocationCoordinate2D], closures: [CityClosure],
+                     heading: (Double, Double)?) -> Bool {
+        guard r.length > 0 else { return false }
+        if ClosureCheck.ahead(on: r, from: 0, in: closures) != nil { return false }
+        if avoid.contains(where: { ClosureCheck.passes(r, $0) }) { return false }
+        if let (want, tolerance) = heading {
+            let start = r.points[0].bearing(to: r.position(at: min(40, r.length)).0)
+            var d = abs(start - want).truncatingRemainder(dividingBy: 360)
+            if d > 180 { d = 360 - d }
+            if d > tolerance { return false }
+        }
+        return true
+    }
+
+    /// Our server (no token, tests, the scripted demo and fixed-location UI tests: off — tests
+    /// must never load the router real riders use).
+    static var serverEnabled: Bool {
         let d = UserDefaults.standard
         return !AppSecrets.voiceToken.isEmpty && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
             && d.string(forKey: "demo") == nil && d.string(forKey: "mockLocation") == nil
     }
-
-    // MARK: Live traffic (our proxy → Mapbox)
 
     /// A car already moving (Start, reroutes, faster-route checks): which way it is heading
     /// and how fast. The route then starts in the direction of travel, with no U-turn or sharp
@@ -89,9 +115,9 @@ enum Router {
     /// Stops on the way in one trip (the server's MAX_STOPS).
     static let maxStops = 5
 
-    static func trafficURL(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, moving: Moving?, facing: Int? = nil,
-                           avoid: [CLLocationCoordinate2D] = [], via: [CLLocationCoordinate2D] = []) -> URL {
-        var c = URLComponents(url: trafficBase, resolvingAgainstBaseURL: false)!
+    static func serverURL(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, moving: Moving?, facing: Int? = nil,
+                          avoid: [CLLocationCoordinate2D] = [], via: [CLLocationCoordinate2D] = []) -> URL {
+        var c = URLComponents(url: serverBase, resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "from", value: String(format: "%.6f,%.6f", from.latitude, from.longitude)),
                         URLQueryItem(name: "to", value: String(format: "%.6f,%.6f", to.latitude, to.longitude))]
         if !via.isEmpty {
@@ -114,7 +140,7 @@ enum Router {
         return c.url!
     }
 
-    /// Every New York City street closure on now, for the map before a trip (no Mapbox call).
+    /// Every New York City street closure on now, for the map before a trip (no router call).
     static let closuresURL = URL(string: "https://velomaps.104.236.120.144.sslip.io/route/closures")!
 
     static func cityClosures(timeout: TimeInterval = 8) async throws -> [CityClosure] {
@@ -130,33 +156,49 @@ enum Router {
         try JSONDecoder().decode(VeloClosureList.self, from: data).velo_closures.map(\.closure).filter { !$0.lines.isEmpty }
     }
 
-    static func traffic(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
-                        moving: Moving? = nil, facing: Int? = nil, avoid: [CLLocationCoordinate2D] = [],
-                        via: [CLLocationCoordinate2D] = [], timeout: TimeInterval = 8) async throws -> [Route] {
-        var req = URLRequest(url: trafficURL(from: from, to: to, moving: moving, facing: facing, avoid: avoid, via: via))
+    static func ours(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
+                     moving: Moving? = nil, facing: Int? = nil, avoid: [CLLocationCoordinate2D] = [],
+                     via: [CLLocationCoordinate2D] = [], timeout: TimeInterval = 8) async throws -> [Route] {
+        var req = URLRequest(url: serverURL(from: from, to: to, moving: moving, facing: facing, avoid: avoid, via: via))
         req.timeoutInterval = timeout
         req.setValue(AppSecrets.voiceToken, forHTTPHeaderField: "X-Velo-App")
         let (data, resp) = try await URLSession.shared.data(for: req)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw Failure(message: "Traffic routing unavailable") }
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw Failure(message: "Routing unavailable") }
         return try parseRoutes(data, destination: name)
     }
 
-    // MARK: OSRM
-
-    static func osrm(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String,
-                     via: [CLLocationCoordinate2D] = []) async throws -> [Route] {
-        let coords = ([from] + via + [to])
-            .map { String(format: "%.6f,%.6f", $0.longitude, $0.latitude) }.joined(separator: ";")
-        let alternatives = via.isEmpty ? "2" : "false"
-        var req = URLRequest(url: URL(string: "\(osrmBase)/route/v1/driving/\(coords)?alternatives=\(alternatives)&overview=full&geometries=geojson&steps=true")!)
-        req.setValue("VeloMaps/1.0 (iOS navigation prototype)", forHTTPHeaderField: "User-Agent")
-        req.timeoutInterval = 15
-        let (data, resp) = try await URLSession.shared.data(for: req)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw Failure(message: "Routing service unavailable") }
-        return try parseRoutes(data, destination: name)
+    /// Apple's route onto our map: the same line with sign wording, exits and lanes, keeping
+    /// Apple's traffic-aware time and the closures. nil when the match doesn't follow Apple's
+    /// line (then Apple's own steps are used).
+    static func matched(_ apple: Route, name: String, timeout: TimeInterval = 8) async -> Route? {
+        var req = URLRequest(url: matchURL)
+        req.httpMethod = "POST"
+        req.timeoutInterval = timeout
+        req.setValue(AppSecrets.voiceToken, forHTTPHeaderField: "X-Velo-App")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let shape = thinned(apple.points, max: 1_500).map { [($0.latitude * 1e6).rounded() / 1e6, ($0.longitude * 1e6).rounded() / 1e6] }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: ["shape": shape])
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200,
+              var m = try? parseRoutes(data, destination: name).first,
+              FasterRoute.follows(m, apple, from: 0), FasterRoute.follows(apple, m, from: 0) else { return nil }
+        m.duration = apple.duration
+        m.closures = apple.closures
+        m.trafficAware = apple.trafficAware
+        return m
     }
 
-    /// OSRM/Mapbox JSON → every route in it, fastest first, each carrying the city street
+    /// At most `max` points, always keeping the first and last (a long Apple line is sent as
+    /// every n-th point; the matcher fills the road between them).
+    static func thinned(_ pts: [CLLocationCoordinate2D], max: Int) -> [CLLocationCoordinate2D] {
+        guard pts.count > max, max >= 2 else { return pts }
+        let step = Double(pts.count - 1) / Double(max - 1)
+        return (0..<max).map { pts[Int((Double($0) * step).rounded())] }
+    }
+
+    // MARK: OSRM-style JSON (our server's Valhalla answers in this shape)
+
+    /// OSRM-style JSON → every route in it, fastest first, each carrying the city street
     /// closures our server avoided near the trip ("velo_closures").
     static func parseRoutes(_ data: Data, destination: String) throws -> [Route] {
         let json = try JSONDecoder().decode(OSRMResponse.self, from: data)
@@ -185,16 +227,13 @@ enum Router {
         var turns: [TurnSpec] = []
         var roads: [RoadSpec] = []
         var longest: (String, Double) = ("", 0)
+        let highways = steps.map(isHighway)
         for (i, s) in steps.enumerated() {
             let loc = CLLocationCoordinate2D(latitude: s.maneuver.location[1], longitude: s.maneuver.location[0])
-            let type = s.maneuver.type, mod = s.maneuver.modifier ?? "straight"
+            let type = rampType(s, onHighway: highways[i], cameFromHighway: i > 0 && highways[i - 1])
+            let mod = s.maneuver.modifier ?? "straight"
             let street = !(s.name ?? "").isEmpty ? s.name! : (s.ref ?? "")
-            // Highways: OSRM's motorway class when present; otherwise a route number (NY 9A,
-            // I 87) or a highway-style name. These are one-way carriageways in OSM.
-            let highwayName = street.range(of: #"\b(Parkway|Expressway|Freeway|Turnpike|Thruway|Highway|Interstate)\b"#,
-                                           options: .regularExpression) != nil
-            let motorway = (s.intersections?.contains { ($0.classes ?? []).contains("motorway") } ?? false)
-                || highwayName || !(s.ref ?? "").isEmpty
+            let motorway = highways[i]
             let ramp = type == "on ramp" || type == "off ramp"
             // Road segment for the current-road label and lanes.
             if type != "arrive" {
@@ -218,6 +257,27 @@ enum Router {
                           turns: turns, roads: roads, points: points)
         route.duration = r.duration
         return route
+    }
+
+    /// Highways: OSRM's motorway class when present; otherwise a route number (NY 9A, I 87) or
+    /// a highway-style name. These are one-way carriageways in OSM.
+    static func isHighway(_ s: OSRMStep) -> Bool {
+        let street = !(s.name ?? "").isEmpty ? s.name! : (s.ref ?? "")
+        let highwayName = street.range(of: #"\b(Parkway|Expressway|Freeway|Turnpike|Thruway|Highway|Interstate)\b"#,
+                                       options: .regularExpression) != nil
+        return (s.intersections?.contains { ($0.classes ?? []).contains("motorway") } ?? false)
+            || highwayName || !(s.ref ?? "").isEmpty
+    }
+
+    /// Mapbox said "on ramp" / "off ramp"; our Valhalla calls the same move a turn, fork or
+    /// merge but gives the sign's wording (`destinations`). A signed move onto a highway is an
+    /// entrance; a signed move off one is an exit — so the green sign shows as before.
+    static func rampType(_ s: OSRMStep, onHighway: Bool, cameFromHighway: Bool) -> String {
+        let type = s.maneuver.type
+        guard !["on ramp", "off ramp", "depart", "arrive"].contains(type), !(s.destinations ?? "").isEmpty else { return type }
+        if cameFromHighway && !onHighway { return "off ramp" }
+        if onHighway && !cameFromHighway { return "on ramp" }
+        return type
     }
 
     private static func turnSpec(type: String, modifier mod: String, street: String,
@@ -267,7 +327,7 @@ enum Router {
         }
     }
 
-    // MARK: Apple fallback
+    // MARK: Apple's directions
 
     static func apple(from: CLLocationCoordinate2D, to: CLLocationCoordinate2D, name: String) async throws -> [Route] {
         let req = MKDirections.Request()
@@ -288,20 +348,38 @@ enum Router {
         var coords = [CLLocationCoordinate2D](repeating: .init(), count: pl.pointCount)
         pl.getCoordinates(&coords, range: NSRange(location: 0, length: pl.pointCount))
         var turns: [TurnSpec] = []
+        var roads: [RoadSpec] = []
         for st in r.steps where !st.instructions.isEmpty {
             let t = st.instructions, lower = t.lowercased()
             guard !lower.contains("destination"), st.polyline.pointCount > 0 else { continue }
             let at = st.polyline.points()[0].coordinate
             let icon = lower.contains("left") ? "arrow.turn.up.left" : lower.contains("right") ? "arrow.turn.up.right" : "arrow.up"
-            turns.append(TurnSpec(coordinate: at, icon: icon, verb: t, street: ""))
+            let (verb, street) = appleInstruction(t)
+            turns.append(TurnSpec(coordinate: at, icon: icon, verb: verb, street: street))
+            if !street.isEmpty { roads.append(RoadSpec(coordinate: at, name: street)) }
+        }
+        if roads.isEmpty || roads[0].coordinate.distance(to: coords[0]) > 1 {
+            roads.insert(RoadSpec(coordinate: coords[0], name: r.name.isEmpty ? name : r.name), at: 0)
         }
         var route = Route(line: "Drive", destination: name, kind: .drive, via: r.name.isEmpty ? nil : r.name,
                           stops: [Stop(id: 0, name: "Start", coordinate: coords[0]),
                                   Stop(id: 1, name: name, coordinate: coords[coords.count - 1])],
-                          turns: turns, roads: [RoadSpec(coordinate: coords[0], name: r.name.isEmpty ? name : r.name)],
-                          points: coords)
+                          turns: turns, roads: roads, points: coords)
         route.duration = r.expectedTravelTime
+        route.trafficAware = true
         return route
+    }
+
+    /// "Turn right onto W 72nd St" → ("Turn right onto", "W 72nd St"), so the banner and the
+    /// voice treat the street name like they do on our own routes. Anything else is kept whole.
+    static func appleInstruction(_ text: String) -> (verb: String, street: String) {
+        for joiner in [" onto ", " on ", " toward "] {
+            if let r = text.range(of: joiner) {
+                let street = text[r.upperBound...].trimmingCharacters(in: .whitespaces)
+                if !street.isEmpty { return (String(text[..<r.lowerBound]) + " " + joiner.trimmingCharacters(in: .whitespaces), street) }
+            }
+        }
+        return (text, "")
     }
 }
 
@@ -310,7 +388,7 @@ enum Router {
 struct OSRMResponse: Decodable {
     let code: String
     let routes: [OSRMRoute]
-    /// Added by our server: NYC street closures near the trip (absent from OSRM/Mapbox).
+    /// Added by our server: NYC street closures near the trip (absent from plain OSRM-style answers).
     let velo_closures: [VeloClosure]?
 }
 struct OSRMRoute: Decodable {

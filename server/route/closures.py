@@ -12,15 +12,15 @@ DOT construction closures (i6b5-j7bu) are deliberately NOT used: DOT says those 
 closed to through traffic for only a portion of the time, and open at other times", and there
 are ~2,500 active at once — avoiding them all day would send drivers around open streets.
 
-How a closure becomes something Mapbox avoids:
+How a closure becomes something the router (our Valhalla) avoids:
   1. text → (on street, from street, to street), names normalised ("WEST 34 STREET" and OSM's
      "West 34th Street" both become "W 34 ST");
   2. the street index (scripts/build_closure_streets.py, from OpenStreetMap): the crossings of
      the on-street with the from- and to-streets, and the shortest stretch of the on-street
      between them (which also picks the right borough when a name repeats);
-  3. one point in the middle of each closed block (away from the corners, so Mapbox doesn't
-     exclude the cross street instead) → `exclude=point(lon lat)`, at most 50 per request.
-Mapbox treats exclusions as best effort, so routes that still pass a closed block are dropped
+  3. one point in the middle of each closed block (away from the corners, so the router doesn't
+     exclude the cross street instead) → Valhalla `exclude_locations`, at most 50 per request.
+Exclusions are best effort, so routes that still pass a closed block are dropped
 when another route avoids them (see velomaps_route.py).
 """
 import gzip, heapq, json, math, re, threading, time, urllib.parse, urllib.request
@@ -35,7 +35,7 @@ except Exception:                                   # no tz database: the server
 EVENTS_URL = "https://data.cityofnewyork.us/resource/tvpp-9vvx.json"
 CLOSING = ("Full Street Closure", "Sidewalk and Street Closure")
 LEAD = timedelta(minutes=30)        # avoid a closure that starts within the next half hour
-MAX_POINTS = 50                     # Mapbox's limit for exclude=point per request
+MAX_POINTS = 50                     # closed points sent per request (was Mapbox's limit; kept)
 NEAR_END = 150                      # m: never exclude a block the trip starts or ends on
 
 # ---------------------------------------------------------------------------------------------

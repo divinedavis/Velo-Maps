@@ -48,3 +48,29 @@ extension View {
 /// accessibility sizes: a glanceable navigation overlay can't fit those on a phone.
 /// Owner decision 11/7 ("Cap + ship today"); the audit skips its Dynamic Type check for it.
 let maxTextSize = DynamicTypeSize.xxxLarge
+
+
+/// Credit for the OpenStreetMap data behind sign wording, lanes, speed limits and closures
+/// (its licence, the ODbL, asks for it wherever the data is shown), and the reminder that
+/// directions are a guide (App Store, 12/3). Apple's map draws its own credit.
+struct DataCredit: View {
+    var withNotice = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if withNotice {
+                Text("Directions and speed limits are a guide. Always follow road signs, signals and the law.")
+            }
+            HStack(spacing: 4) {
+                Text("Road data ©")
+                Link("OpenStreetMap contributors", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
+                    .underline()
+            }
+        }
+        .scaledFont(12, .medium)
+        .foregroundStyle(Color.primary.opacity(0.75))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("data-credit")
+    }
+}

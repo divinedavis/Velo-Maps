@@ -148,10 +148,21 @@ struct TransitMapView: UIViewRepresentable {
                 shownPotholes = []
                 return
             }
+            // Other riders' potholes come and go with each shared fetch.
+            let current = Set(trip.potholes.map(\.id))
+            let stale = map.annotations.compactMap { $0 as? PotholeAnnotation }.filter { !current.contains($0.id) }
+            if !stale.isEmpty { map.removeAnnotations(stale); stale.forEach { shownPotholes.remove($0.id) } }
             let new = trip.potholes.filter { !shownPotholes.contains($0.id) }
             guard !new.isEmpty else { return }
             map.addAnnotations(new.map { PotholeAnnotation(pothole: $0) })
             new.forEach { shownPotholes.insert($0.id) }
+        }
+
+        /// Tap a report or pothole marker: the ride screen asks "Still there?".
+        func mapView(_ mapView: MKMapView, didSelect annotation: MKAnnotation) {
+            let id = (annotation as? ReportAnnotation)?.id ?? (annotation as? PotholeAnnotation)?.id
+            mapView.deselectAnnotation(annotation, animated: false)
+            if let id { trip.ask(about: id) }
         }
 
         /// Police / Accident / Road closed markers.
@@ -332,6 +343,8 @@ struct TransitMapView: UIViewRepresentable {
                 v.zPriority = .defaultSelected
                 v.collisionMode = .none
                 v.accessibilityLabel = r.kind.rawValue
+                v.accessibilityHint = "Asks whether it's still there"
+                v.canShowCallout = false
                 return v
             }
             if annotation is PotholeAnnotation {
@@ -343,6 +356,8 @@ struct TransitMapView: UIViewRepresentable {
                 v.zPriority = .defaultSelected
                 v.collisionMode = .none
                 v.accessibilityLabel = "Pothole"
+                v.accessibilityHint = "Asks whether it's still there"
+                v.canShowCallout = false
                 return v
             }
             guard annotation is BusAnnotation else { return nil }
@@ -425,8 +440,9 @@ final class BusAnnotation: NSObject, MKAnnotation {
 
 /// A reported pothole on the map, drawn as a yellow warning sign on a short post.
 final class PotholeAnnotation: NSObject, MKAnnotation {
+    let id: UUID
     let coordinate: CLLocationCoordinate2D
-    init(pothole: Pothole) { coordinate = pothole.coordinate }
+    init(pothole: Pothole) { id = pothole.id; coordinate = pothole.coordinate }
 
     static let sign: UIImage = {
         let size = CGSize(width: 34, height: 42)

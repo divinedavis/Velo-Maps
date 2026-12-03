@@ -84,6 +84,22 @@ final class HomeUITests: XCTestCase {
         add(shot)
     }
 
+    /// The OpenStreetMap credit and the "directions are a guide" notice are on Home, and the
+    /// credit is on the route preview (App Store, 12/3).
+    func testDataCreditOnHomeAndRoutePreview() {
+        let app = launch(["-demoPlaces", "YES"])
+        let credit = app.descendants(matching: .any)["data-credit"]
+        XCTAssertTrue(app.textFields["where-to"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        XCTAssertTrue(credit.waitForExistence(timeout: 5), "no OpenStreetMap credit on Home")
+        XCTAssertTrue(app.links["OpenStreetMap contributors"].exists || app.buttons["OpenStreetMap contributors"].exists)
+        XCTAssertTrue(app.staticTexts["Directions and speed limits are a guide. Always follow road signs, signals and the law."].exists)
+        app.swipeDown()
+        app.buttons["place-home"].tap()
+        XCTAssertTrue(app.buttons["start-navigation"].waitForExistence(timeout: 25), "Home did not route")
+        XCTAssertTrue(app.descendants(matching: .any)["route-preview"].descendants(matching: .any)["data-credit"].exists)
+    }
+
     func testPlacesRowRoutesHome() {
         let app = launch(["-demoPlaces", "YES"])
         let home = app.buttons["place-home"]

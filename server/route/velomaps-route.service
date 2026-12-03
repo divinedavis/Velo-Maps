@@ -1,5 +1,5 @@
 [Unit]
-Description=Velo Maps routing (Mapbox live-traffic proxy, python, 127.0.0.1:3131)
+Description=Velo Maps routing (our Valhalla over the private network, python, 127.0.0.1:3131)
 After=network.target
 
 [Service]

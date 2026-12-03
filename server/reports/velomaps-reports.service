@@ -1,0 +1,27 @@
+[Unit]
+Description=Velo Maps shared road reports (python, sqlite, 127.0.0.1:3132)
+After=network.target
+
+[Service]
+Type=simple
+User=velomaps
+Group=velomaps
+EnvironmentFile=/etc/velomaps-reports.env
+ExecStart=/usr/bin/python3 /opt/velomaps-reports/velomaps_reports.py
+StateDirectory=velomaps-reports
+StateDirectoryMode=0700
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

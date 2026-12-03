@@ -86,10 +86,10 @@ Run the tests with `./scripts/run_tests.sh` (`unit`, `ui` or `perf` to run one s
 | `marketing/` | App icon, screenshots and App Store creative |
 | `release_notes/` | What changed in each TestFlight build |
 
-The routing proxy also reads New York City's permitted-events list every 15 minutes, matches each closed stretch ("6 AVENUE between WEST 59 STREET and WEST 34 STREET") to OpenStreetMap streets, and asks Mapbox to avoid the middle of each closed block (`server/route/closures.py`; the street index is built by `scripts/build_closure_streets.sh`). `GET /route/closures` lists every closure on now, which the app draws before a trip is planned.
+The routing proxy also reads New York City's permitted-events list every 15 minutes, matches each closed stretch ("6 AVENUE between WEST 59 STREET and WEST 34 STREET") to OpenStreetMap streets, and asks our own router (Valhalla) to avoid the middle of each closed block (`server/route/closures.py`; the street index is built by `scripts/build_closure_streets.sh`). `GET /route/closures` lists every closure on now, which the app draws before a trip is planned.
 
-Routing tries live traffic first, then OSRM with alternatives, then Apple's own directions, and uses the fastest result. Every paid service sits behind a server-side proxy with a hard daily cap, so the app itself never holds a provider key.
+Routing asks two sources at once: Apple's directions (live traffic, alternates) and our own Valhalla router on OpenStreetMap data (sign wording, exit numbers, lanes, the way the car points, closures, stops). The trip drives Apple's fastest route when it fits, matched onto our map for the signs and lanes, and our own route otherwise. Every service sits behind a server-side proxy with a daily cap, so the app never holds a provider key. Road reports (pothole, police, accident, road closed) are shared with every rider through `server/reports`.
 
 ## Acknowledgments
 
-Map data from Apple MapKit and © OpenStreetMap contributors. Routing by OSRM and Mapbox. Street closures from [NYC Open Data](https://opendata.cityofnewyork.us/) (NYC Permitted Event Information).
+Map data from Apple MapKit and © OpenStreetMap contributors. Routing by Apple MapKit and [Valhalla](https://github.com/valhalla/valhalla) (MIT). Street closures from [NYC Open Data](https://opendata.cityofnewyork.us/) (NYC Permitted Event Information).

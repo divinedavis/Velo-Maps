@@ -43,7 +43,7 @@ final class AppModel: ObservableObject {
             closuresFetched = Date()
             return
         }
-        guard Router.trafficEnabled, ClosureCheck.nearNYC(c) else { return }
+        guard Router.serverEnabled, ClosureCheck.nearNYC(c) else { return }
         fetchingClosures = true
         defer { fetchingClosures = false }
         if let list = try? await Router.cityClosures() {      // on failure, again next minute
@@ -107,6 +107,7 @@ final class AppModel: ObservableObject {
         if let fix = location.fix { trip.update(fix: fix) }
         loadLimits(for: trip)
         liveActivity.start(for: trip)
+        refreshSharedReports(trip, force: true)
     }
 
     /// On the route, every 1–3 minutes (FasterRoute.Policy, by distance left): ask for
@@ -119,7 +120,7 @@ final class AppModel: ObservableObject {
     /// started since Start — switches to the fastest route around it, whatever the time saved.
     private func checkForFasterRoute(_ trip: Trip, from fix: CLLocation) {
         let policy = FasterRoute.Policy.forRemaining(trip.route.length - trip.distance)
-        guard Router.trafficEnabled, !trip.offRoute, !trip.wantsDetour, !checkingFaster, clearOfManeuver(trip),
+        guard Router.serverEnabled, !trip.offRoute, !trip.wantsDetour, !checkingFaster, clearOfManeuver(trip),
               Date().timeIntervalSince(lastFasterCheck) >= policy.checkEvery,
               trip.route.length - trip.distance > policy.minRemaining else { return }
         lastFasterCheck = Date()
@@ -128,23 +129,30 @@ final class AppModel: ObservableObject {
         let name = trip.route.destination
         Task {
             defer { checkingFaster = false }
-            guard let candidates = try? await Router.traffic(from: fix.coordinate, to: dest, name: name,
-                                                             moving: Router.Moving(fix), avoid: trip.avoid,
-                                                             via: trip.stops.map(\.coordinate), timeout: FasterRoute.timeout),
-                  self.trip === trip, !trip.offRoute, clearOfManeuver(trip), let best = candidates.first
+            guard let all = try? await Router.routes(from: fix.coordinate, to: dest, name: name,
+                                                     moving: Router.Moving(fix), avoid: trip.avoid,
+                                                     via: trip.stops.map(\.coordinate), timeout: FasterRoute.timeout,
+                                                     enrich: false),
+                  self.trip === trip, !trip.offRoute, clearOfManeuver(trip), let best = all.first
             else { return }
             trip.updateClosures(best.closures)
             if let closed = ClosureCheck.ahead(on: trip.route, from: trip.distance, in: best.closures),
                ClosureCheck.ahead(on: best, from: 0, in: best.closures) == nil {
-                trip.detour(best, around: closed)
+                let around = await Router.matched(best, name: name, timeout: FasterRoute.timeout) ?? best
+                guard self.trip === trip else { return }
+                trip.detour(around, around: closed)
                 loadLimits(for: trip)
                 return
             }
+            // Only traffic-aware times are compared (Apple's): our router's have no traffic.
+            let candidates = all.filter(\.trafficAware)
             guard fasterSwitches < policy.maxSwitches,
                   let (route, saves) = FasterRoute.pick(current: trip.route, at: trip.distance, candidates: candidates)
             else { return }
+            let switchTo = await Router.matched(route, name: name, timeout: FasterRoute.timeout) ?? route
+            guard self.trip === trip, !trip.offRoute, clearOfManeuver(trip) else { return }
             fasterSwitches += 1
-            trip.switchToFaster(route, saves: saves)
+            trip.switchToFaster(switchTo, saves: saves)
             loadLimits(for: trip)
         }
     }
@@ -200,6 +208,23 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Other riders' reports on the road ahead: at Start, then every couple of minutes
+    /// (SharedReports.refreshEvery), and right after a reroute (new road, new reports).
+    private func refreshSharedReports(_ trip: Trip, force: Bool = false) {
+        guard SharedReports.enabled, !fetchingReports,
+              force || Date().timeIntervalSince(lastReportsFetch) >= SharedReports.refreshEvery else { return }
+        let ahead = trip.route.points(from: trip.distance, metres: 40_000)
+        guard let box = SharedReports.box(around: ahead) else { return }
+        lastReportsFetch = Date()
+        fetchingReports = true
+        Task {
+            defer { fetchingReports = false }
+            if let remote = await SharedReports.fetch(box: box), self.trip === trip { trip.mergeShared(remote) }
+        }
+    }
+    private var lastReportsFetch = Date.distantPast
+    private var fetchingReports = false
+
     func end() {
         location.setNavigating(false)
         liveActivity.end()
@@ -219,6 +244,7 @@ final class AppModel: ObservableObject {
             return
         }
         checkForFasterRoute(trip, from: fix)
+        refreshSharedReports(trip)
         guard trip.offRoute, !rerouting, Date().timeIntervalSince(lastReroute) > 15 else { return }
         reroute(trip, from: fix, detour: false)
     }
@@ -240,6 +266,7 @@ final class AppModel: ObservableObject {
             guard let r, !(detour && trip.avoid.last.map { ClosureCheck.passes(r, $0) } == true)
             else { if detour { trip.detourFailed() }; return }
             if detour { trip.detour(r, around: nil) } else { trip.reroute(r) }
+            refreshSharedReports(trip, force: true)
             loadLimits(for: trip)
         }
     }
@@ -557,6 +584,7 @@ struct HomeView: View {
                         }
                         placesSection
                         recentsSection
+                        DataCredit(withNotice: true).padding(.top, 8)
                     }
                 }
                 .padding(.horizontal, 18)
@@ -749,6 +777,7 @@ struct HomeView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("start-navigation")
             }
+            DataCredit()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("route-preview")

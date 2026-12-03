@@ -109,9 +109,9 @@ struct RoutingTests {
         #expect(city.bearing == 0 && city.clear == 50)
         #expect(Router.Moving(course: 181.2, speed: 20)?.clear == 100)
         let a = CLLocationCoordinate2D(latitude: 40.78, longitude: -73.98), b = CLLocationCoordinate2D(latitude: 40.69, longitude: -73.99)
-        let moving = Router.trafficURL(from: a, to: b, moving: Router.Moving(course: 181.2, speed: 20)).absoluteString
+        let moving = Router.serverURL(from: a, to: b, moving: Router.Moving(course: 181.2, speed: 20)).absoluteString
         #expect(moving.hasSuffix("&bearing=181&clear=100"))
-        #expect(!Router.trafficURL(from: a, to: b, moving: nil).absoluteString.contains("bearing"))
+        #expect(!Router.serverURL(from: a, to: b, moving: nil).absoluteString.contains("bearing"))
     }
 
     @Test func switchingSaysHowMuchTimeItSaves() throws {

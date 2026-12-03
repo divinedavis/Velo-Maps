@@ -129,7 +129,7 @@ class Picking(unittest.TestCase):
         pts, _ = c.pick(self.found, a, (LAT0, LON0 + 0.02))
         self.assertNotIn(a, pts)
 
-    def test_rider_reports_first_and_the_mapbox_limit(self):
+    def test_rider_reports_first_and_the_limit_of_fifty(self):
         pts80 = [(LAT0 + 0.0003, LON0 - 0.008 + 0.0002 * i) for i in range(80)]
         many = [dict(self.found[0], blocks=[[p, p] for p in pts80], points=pts80)]
         extra = [(LAT0 + 0.0001, LON0 + 0.0001)]
@@ -149,29 +149,29 @@ class Picking(unittest.TestCase):
     def test_route_through_an_unsent_closed_block_is_dropped_too(self):
         through = [(LAT0, LON0 - 0.001), (LAT0, LON0 + 0.001)]
         clear = [(LAT0 + 0.01, LON0 - 0.001), (LAT0 + 0.01, LON0 + 0.001)]
-        out = json.loads(vr.around(mapbox(through, clear), [(LAT0, LON0)], []))
+        out = json.loads(vr.around(routes(through, clear), [(LAT0, LON0)], []))
         self.assertEqual(len(out["routes"]), 1)
         self.assertNotIn("velo_closures", out)
-        both = json.loads(vr.around(mapbox(through, through), [(LAT0, LON0)], []))
+        both = json.loads(vr.around(routes(through, through), [(LAT0, LON0)], []))
         self.assertEqual(len(both["routes"]), 2)          # every route does: keep them all
 
 
-def mapbox(*lines):
+def routes(*lines):
     return json.dumps({"code": "Ok", "routes": [
         {"duration": 60.0 * (i + 1), "geometry": {"coordinates": [[p[1], p[0]] for p in line]}}
         for i, line in enumerate(lines)]}).encode()
 
 
 class Proxy(unittest.TestCase):
-    """The routing proxy end to end, with Mapbox stubbed out (tests never spend)."""
+    """The routing proxy end to end, with the router stubbed out (tests never call it)."""
 
     def setUp(self):
         self.calls = []
         self.vias = []
         self.hints = []
         self.answers = []
-        self.saved = (vr.directions, vr.MAPBOX, vr.FEED.now_active, vr.STATE)
-        vr.MAPBOX = "pk.test"
+        self.saved = (vr.directions, vr.VALHALLA, vr.FEED.now_active, vr.STATE)
+        vr.VALHALLA = "http://router.test"
         vr.STATE = tempfile.mkdtemp()
         found = c.closures_from_events([event("6 AVENUE between WEST 30 STREET and WEST 35 STREET")], grid())
         vr.FEED.now_active = lambda: found
@@ -191,7 +191,7 @@ class Proxy(unittest.TestCase):
     def tearDown(self):
         self.server.shutdown()
         self.server.server_close()
-        vr.directions, vr.MAPBOX, vr.FEED.now_active, vr.STATE = self.saved
+        vr.directions, vr.VALHALLA, vr.FEED.now_active, vr.STATE = self.saved
 
     def get(self, query):
         req = urllib.request.Request(f"http://127.0.0.1:{self.server.server_port}/route?{query}",
@@ -208,8 +208,8 @@ class Proxy(unittest.TestCase):
             urllib.request.urlopen(f"http://127.0.0.1:{self.server.server_port}/route/closures", timeout=5)
         self.assertEqual(e.exception.code, 403)
 
-    def test_a_stop_on_the_way_goes_to_mapbox_and_bad_ones_are_refused(self):
-        self.answers = [mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
+    def test_a_stop_on_the_way_goes_to_the_router_and_bad_ones_are_refused(self):
+        self.answers = [routes([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
         self.get(self.crosstown + f"&via={LAT0 - 0.01:.6f},{LON0:.6f}")
         self.assertEqual(self.vias, [[(round(LAT0 - 0.01, 6), round(LON0, 6))]])
         six = ";".join(["40.7,-74.0"] * 6)
@@ -217,42 +217,27 @@ class Proxy(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as e:
                 self.get(self.crosstown + "&via=" + bad)
             self.assertEqual(e.exception.code, 400)
-        self.assertEqual(len(self.vias), 1, "a bad stop never reaches Mapbox")
+        self.assertEqual(len(self.vias), 1, "a bad stop never reaches the router")
 
-    def test_several_stops_go_to_mapbox_in_the_order_given(self):
-        self.answers = [mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
+    def test_several_stops_go_to_the_router_in_the_order_given(self):
+        self.answers = [routes([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
         self.get(self.crosstown + "&via=40.750000,-73.990000;40.760000,-73.980000")
         self.assertEqual(self.vias, [[(40.75, -73.99), (40.76, -73.98)]])
 
-    def test_directions_asks_mapbox_for_two_legs_and_no_alternatives_with_a_stop(self):
-        seen = []
-
-        class Answer:
-            def __enter__(self): return self
-            def __exit__(self, *a): return False
-            def read(self): return b"{}"
-        saved = vr.urllib.request.urlopen
-        vr.urllib.request.urlopen = lambda req, timeout: (seen.append(req.full_url), Answer())[1]
-        try:
-            self.saved[0]((40.7, -74.0), (40.8, -73.9), 90, 50, (), via=(40.75, -73.95))
-            self.saved[0]((40.7, -74.0), (40.8, -73.9), 90, 50, ())
-        finally:
-            vr.urllib.request.urlopen = saved
-        self.assertIn("-74.000000,40.700000;-73.950000,40.750000;-73.900000,40.800000?", seen[0])
-        # Two stops: four points in order, still no alternatives, the heading on the start only.
-        saved2 = vr.urllib.request.urlopen
-        vr.urllib.request.urlopen = lambda req, timeout: (seen.append(req.full_url), Answer())[1]
-        try:
-            self.saved[0]((40.7, -74.0), (40.8, -73.9), 90, 50, (), via=[(40.75, -73.95), (40.76, -73.94)])
-        finally:
-            vr.urllib.request.urlopen = saved2
-        self.assertIn("-74.000000,40.700000;-73.950000,40.750000;-73.940000,40.760000;-73.900000,40.800000?", seen[-1])
-        self.assertIn("alternatives=false", seen[-1])
-        self.assertIn("bearings=90%2C45%3B%3B%3B&", seen[-1])
-        self.assertIn("alternatives=false", seen[0])
-        self.assertIn("bearings=90%2C45%3B%3B", seen[0])
-        self.assertIn("alternatives=true", seen[1])
-        self.assertIn("bearings=90%2C45%3B&", seen[1])
+    def test_router_request_has_legs_in_order_and_no_alternatives_with_a_stop(self):
+        one = vr.valhalla_request((40.7, -74.0), (40.8, -73.9), 90, 50, (), via=(40.75, -73.95))
+        self.assertEqual([(l["lat"], l["lon"]) for l in one["locations"]], [(40.7, -74.0), (40.75, -73.95), (40.8, -73.9)])
+        self.assertNotIn("alternates", one)
+        self.assertEqual((one["locations"][0]["heading"], one["locations"][0]["heading_tolerance"]), (90, 45))
+        self.assertTrue(all("heading" not in l for l in one["locations"][1:]), "the heading is for the start only")
+        two = vr.valhalla_request((40.7, -74.0), (40.8, -73.9), 90, 50, (), via=[(40.75, -73.95), (40.76, -73.94)])
+        self.assertEqual(len(two["locations"]), 4)
+        plain = vr.valhalla_request((40.7, -74.0), (40.8, -73.9), 90, 50, ())
+        self.assertEqual(plain["alternates"], 2)
+        self.assertEqual((plain["format"], plain["shape_format"], plain["costing"]), ("osrm", "geojson", "auto"))
+        self.assertTrue(plain["costing_options"]["auto"]["exclude_unpaved"])
+        closed = vr.valhalla_request((40.7, -74.0), (40.8, -73.9), points=[(40.75, -73.95)])
+        self.assertEqual(closed["exclude_locations"], [{"lat": 40.75, "lon": -73.95}])
 
     def get_path(self, path):
         req = urllib.request.Request(f"http://127.0.0.1:{self.server.server_port}{path}",
@@ -265,7 +250,7 @@ class Proxy(unittest.TestCase):
     def test_closures_sent_and_route_through_them_dropped(self):
         through = [(LAT0 + 2.5 * BLOCK, LON0 - 0.01), (LAT0 + 2.5 * BLOCK, LON0 + 0.01)]
         around = [(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)]
-        self.answers = [mapbox(through, around)]
+        self.answers = [routes(through, around)]
         out = self.get(self.crosstown)
         self.assertEqual(len(self.calls[0]), 5)
         self.assertEqual(len(out["routes"]), 1)
@@ -275,20 +260,20 @@ class Proxy(unittest.TestCase):
 
     def test_no_route_around_asks_again_without(self):
         self.answers = [json.dumps({"code": "NoRoute", "routes": []}).encode(),
-                        mapbox([(LAT0, LON0), (LAT0, LON0 + 0.01)])]
+                        routes([(LAT0, LON0), (LAT0, LON0 + 0.01)])]
         out = self.get(self.crosstown)
         self.assertEqual([len(p) for p in self.calls], [5, 0])
         self.assertNotIn("velo_closures", out)
 
     def test_rider_reports_are_validated_and_capped(self):
-        self.answers = [mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
+        self.answers = [routes([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
         reports = ";".join(["junk", "91,0"] + [f"{LAT0 + 0.001 * i:.6f},{LON0 + 0.005:.6f}" for i in range(8)])
         self.get(self.crosstown + "&avoid=" + reports)
         sent = [p for p in self.calls[0] if abs(p[1] - (LON0 + 0.005)) < 1e-9]
         self.assertEqual(len(sent), 3)         # the first 5 entries only, junk dropped
 
     def test_closed_block_past_the_50_is_sent_on_a_second_ask(self):
-        # 80 closed blocks along the trip line: the nearest 50 go first; the route Mapbox
+        # 80 closed blocks along the trip line: the nearest 50 go first; the route the router
         # returns runs through one of the other 30, so it is asked once more with it in.
         pts80 = [(LAT0 + 0.0002 * (i % 40), LON0 - 0.004 + 0.0002 * (i // 40)) for i in range(80)]
         vr.FEED.now_active = lambda: [{"name": "Big Parade", "start": datetime(2026, 1, 1), "end": datetime(2026, 1, 2),
@@ -299,11 +284,11 @@ class Proxy(unittest.TestCase):
         def answer():
             sent = set(self.calls[-1])
             missing = next(p for p in pts80 if p not in sent)
-            return mapbox([(missing[0], missing[1] - 0.001), (missing[0], missing[1] + 0.001)])
+            return routes([(missing[0], missing[1] - 0.001), (missing[0], missing[1] + 0.001)])
         def fake(a_, b_, bearing=None, clear=None, points=(), via=None, facing=None):
             self.calls.append(list(points))
             first["calls"] += 1
-            return answer() if first["calls"] == 1 else mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])
+            return answer() if first["calls"] == 1 else routes([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])
         vr.directions = fake
         out = self.get(f"from={a[0]:.6f},{a[1]:.6f}&to={b[0]:.6f},{b[1]:.6f}")
         self.assertEqual(len(self.calls), 2)
@@ -312,30 +297,16 @@ class Proxy(unittest.TestCase):
         self.assertEqual(out["velo_closures"][0]["name"], "Big Parade")
 
     def test_a_parked_cars_facing_is_loose_and_local(self):
-        seen = []
-
-        class Answer:
-            def __enter__(self): return self
-            def __exit__(self, *a): return False
-            def read(self): return b"{}"
-        saved = vr.urllib.request.urlopen
-        vr.urllib.request.urlopen = lambda req, timeout: (seen.append(req.full_url), Answer())[1]
-        try:
-            self.saved[0]((40.7, -74.0), (40.8, -73.9), facing=270)
-            self.saved[0]((40.7, -74.0), (40.8, -73.9), via=(40.75, -73.95), facing=270)
-            self.saved[0]((40.7, -74.0), (40.8, -73.9), 90, 50, facing=270)
-        finally:
-            vr.urllib.request.urlopen = saved
-        self.assertIn("bearings=270%2C90%3B&", seen[0])          # ±90°: which way along the street
-        self.assertTrue(seen[0].endswith("radiuses=30%3Bunlimited"))        # only a road within 30 m
-        self.assertNotIn("avoid_maneuver_radius", seen[0])       # the first corner may be the turn
-        self.assertIn("bearings=270%2C90%3B%3B&", seen[1])
-        self.assertTrue(seen[1].endswith("radiuses=30%3Bunlimited%3Bunlimited"))
-        self.assertIn("bearings=90%2C45%3B&", seen[2])            # a moving car's bearing wins
-        self.assertNotIn("radiuses", seen[2])
+        start = vr.valhalla_request((40.7, -74.0), (40.8, -73.9), facing=270)["locations"][0]
+        self.assertEqual((start["heading"], start["heading_tolerance"], start["radius"]), (270, 90, 30))
+        stop = vr.valhalla_request((40.7, -74.0), (40.8, -73.9), via=(40.75, -73.95), facing=270)["locations"]
+        self.assertNotIn("radius", stop[1])
+        moving = vr.valhalla_request((40.7, -74.0), (40.8, -73.9), 90, 50, facing=270)["locations"][0]
+        self.assertEqual((moving["heading"], moving["heading_tolerance"]), (90, 45))   # a moving car's bearing wins
+        self.assertNotIn("radius", moving)
 
     def test_facing_is_validated_and_a_bearing_wins(self):
-        route = lambda: mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])
+        route = lambda: routes([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])
         self.answers = [route(), route(), route()]
         self.get(self.crosstown + "&facing=270")
         self.get(self.crosstown + "&facing=360")
@@ -343,26 +314,71 @@ class Proxy(unittest.TestCase):
         self.assertEqual(self.hints, [(None, 270), (None, None), (90, None)])
 
     def test_no_road_that_way_drops_the_facing_first(self):
-        # A one-way street the other way (or a fix 40 m off): Mapbox finds no segment, so the
+        # A one-way street the other way (or a fix 40 m off): no road matches, so the
         # street's own direction decides, with the closures still avoided.
         self.answers = [json.dumps({"code": "NoSegment", "routes": []}).encode(),
-                        mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
+                        routes([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
         self.get(self.crosstown + "&facing=270")
         self.assertEqual(self.hints, [(None, 270), (None, None)])
         self.assertEqual([len(p) for p in self.calls], [5, 5])
-        err = urllib.error.HTTPError("u", 422, "x", {}, None)
+        err = urllib.error.HTTPError("u", 400, "x", {}, None)
         self.hints, self.calls = [], []
-        self.answers = [err, mapbox([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
+        self.answers = [err, routes([(LAT0 - 0.01, LON0 - 0.01), (LAT0 - 0.01, LON0 + 0.01)])]
         self.get(self.crosstown + "&facing=270")
         self.assertEqual(self.hints, [(None, 270), (None, None)])
 
-    def test_three_mapbox_tries_at_most(self):
-        err = urllib.error.HTTPError("u", 422, "x", {}, None)
+    def test_three_router_tries_at_most(self):
+        err = urllib.error.HTTPError("u", 400, "x", {}, None)
         self.answers = [err, err, err, err]
         with self.assertRaises(urllib.error.HTTPError) as ctx:
             self.get(self.crosstown + "&bearing=90&clear=50")
         self.assertEqual(ctx.exception.code, 502)
         self.assertEqual(len(self.calls), 3)
+
+
+    def post_match(self, body, token=None):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.server.server_port}/route/match", method="POST",
+                                     data=json.dumps(body).encode(),
+                                     headers={"X-Velo-App": token or os.environ["APP_TOKEN"], "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return json.loads(r.read())
+
+    def test_apples_route_is_matched_and_bad_shapes_are_refused(self):
+        sent = []
+        saved = vr.match
+        vr.match = lambda shape: (sent.append(shape), routes([(LAT0, LON0), (LAT0, LON0 + 0.01)]))[1]
+        try:
+            out = self.post_match({"shape": [[LAT0, LON0], [LAT0, LON0 + 0.01]]})
+            self.assertEqual(out["code"], "Ok")
+            self.assertEqual(sent, [[(LAT0, LON0), (LAT0, LON0 + 0.01)]])
+            for bad in ({"shape": [[LAT0, LON0]]}, {"shape": [[91, 0], [0, 0]]}, {"shape": "x"}, {},
+                        {"shape": [[0, 0]] * (vr.MAX_SHAPE + 1)}, {"shape": [["a", 0], [0, 0]]}):
+                with self.assertRaises(urllib.error.HTTPError) as e:
+                    self.post_match(bad)
+                self.assertEqual(e.exception.code, 400, bad)
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                self.post_match({"shape": [[LAT0, LON0], [LAT0, LON0 + 0.01]]}, token="nope")
+            self.assertEqual(e.exception.code, 403)
+            self.assertEqual(len(sent), 1)
+        finally:
+            vr.match = saved
+
+    def test_a_match_answer_in_osrm_match_shape_becomes_routes(self):
+        class Answer:
+            def __init__(self, body): self.body = body
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return self.body
+        seen = []
+        saved = vr.urllib.request.urlopen
+        vr.urllib.request.urlopen = lambda req, timeout: (seen.append(json.loads(req.data)), Answer(json.dumps(
+            {"code": "Ok", "matchings": [{"duration": 5}], "tracepoints": [None]}).encode()))[1]
+        try:
+            out = json.loads(vr.match([(40.7, -74.0), (40.71, -74.0)]))
+        finally:
+            vr.urllib.request.urlopen = saved
+        self.assertEqual(out, {"code": "Ok", "routes": [{"duration": 5}]})
+        self.assertEqual((seen[0]["shape_match"], seen[0]["format"]), ("map_snap", "osrm"))
 
 
 if __name__ == "__main__":
