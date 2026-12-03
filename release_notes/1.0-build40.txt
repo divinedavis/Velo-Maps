@@ -1,0 +1,5 @@
+Routes now come from Apple's directions, with live traffic, and from Velo's own routing server. Your drive follows Apple's fastest route when it can, with the green highway signs and lane guidance added from Velo's own map data. When the car's direction, a closed street or a road you reported closed matters, Velo plans the route itself.
+
+Reports are now shared with every driver. A pothole, police, accident or closed road you report shows up for other Velo drivers on that road, and theirs show up for you. Tap a report on the map to say whether it's still there.
+
+The home screen and the route preview now credit OpenStreetMap for the road data, with a reminder that directions are a guide and road signs come first.
