@@ -201,8 +201,9 @@ final class Trip: ObservableObject {
         if let n = defaults.number("previewTurns") { (0..<max(0, Int(n))).forEach { _ in previewNextTurn() } }
         // -demoReports YES (previews): a police and a road-closed marker just ahead.
         if defaults.bool(forKey: "demoReports") {
+            // Other riders' reports (not yours: tapping one asks "Still there?").
             reports = [(ReportKind.police, 60.0), (.closure, 140.0)].map {
-                RoadReport(kind: $0.0, coordinate: route.position(at: distance + $0.1).0)
+                RoadReport(kind: $0.0, coordinate: route.position(at: distance + $0.1).0, mine: false)
             }
         }
         publish(force: true)
