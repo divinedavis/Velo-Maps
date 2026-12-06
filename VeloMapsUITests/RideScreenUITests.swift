@@ -61,17 +61,31 @@ final class RideScreenUITests: XCTestCase {
         waitForExpectations(timeout: 3)
     }
 
-    /// One tap on End ride ends it (owner, 11/22: it used to need a 0.9 s hold).
-    func testOneTapOnEndRideEndsTheRide() {
+    /// End ride takes two taps (owner, 12/6): the first asks "Tap again to end", the second
+    /// ends the ride. Left alone, the question goes away and the ride carries on.
+    func testEndRideTakesTwoTaps() {
         let app = XCUIApplication()
         app.launchArguments += ["-demo", "bus", "-paused", "YES"]
         app.launch()
 
         let end = app.buttons["end-ride"]
         XCTAssertTrue(end.waitForExistence(timeout: 10))
+        let asking = NSPredicate(format: "label == 'Tap again to end the ride'")
+        let normal = NSPredicate(format: "label == 'End ride'")
         end.tap()
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: app.staticTexts["next-stop"])
+        expectation(for: asking, evaluatedWith: end)
+        waitForExpectations(timeout: 2)
+        XCTAssertTrue(app.staticTexts["next-stop"].exists, "one tap must not end the ride")
+        // Left alone, it goes back to End ride and the ride carries on.
+        expectation(for: normal, evaluatedWith: end)
+        waitForExpectations(timeout: 6)
+        XCTAssertTrue(app.staticTexts["next-stop"].exists)
+        // Two taps end it.
+        end.tap()
+        expectation(for: asking, evaluatedWith: end)
+        waitForExpectations(timeout: 2)
+        end.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["next-stop"])
         waitForExpectations(timeout: 3)
     }
 
@@ -298,8 +312,8 @@ final class RideScreenUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["add-stop-error"].waitForExistence(timeout: 5))
     }
 
-    /// A sideways swipe on the card moves the map to the next turn and says which one; the
-    /// button on the left of the sheet goes back to the drive (owner, 12/2).
+    /// Swiping the card right → left moves the map to the next turn and says which one (owner,
+    /// 12/6; it was left → right); the button on the left of the sheet goes back to the drive.
     func testSwipingTheCardSidewaysLooksAtTheNextTurn() {
         let app = XCUIApplication()
         app.launchArguments += ["-demo", "drive", "-paused", "YES", "-turnAhead", "400"]
@@ -310,9 +324,9 @@ final class RideScreenUITests: XCTestCase {
         XCTAssertFalse(preview.exists)
         XCTAssertFalse(app.buttons["back-to-drive"].exists)
 
-        let start = next.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 200, dy: 0)))
-        XCTAssertTrue(preview.waitForExistence(timeout: 3), "a swipe right should look at the next turn")
+        let start = next.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -200, dy: 0)))
+        XCTAssertTrue(preview.waitForExistence(timeout: 3), "a swipe right → left should look at the next turn")
         XCTAssertTrue(preview.label.contains("1 of"), preview.label)
         XCTAssertFalse(app.buttons["add-stop"].exists, "a sideways swipe must not open the trip options")
         let back = app.buttons["back-to-drive"]
@@ -321,7 +335,7 @@ final class RideScreenUITests: XCTestCase {
         XCTAssertFalse(app.buttons["recenter"].exists, "one way back, not two")
 
         // Again: the turn after that.
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 200, dy: 0)))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -200, dy: 0)))
         let second = NSPredicate(format: "label CONTAINS '2 of'")
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: second, object: preview)], timeout: 3), .completed,
                        preview.label)

@@ -212,7 +212,7 @@ final class Trip: ObservableObject {
     /// The turns still ahead of the vehicle, nearest first (the arrival is the last one).
     var comingTurns: [Maneuver] { route.maneuvers.filter { $0.at > distance + 5 } }
 
-    /// Swipe right on the card: look at the next turn, then the one after it.
+    /// Swipe the card right → left: look at the next turn, then the one after it.
     func previewNextTurn() {
         let coming = comingTurns
         guard !coming.isEmpty else { return }
@@ -225,7 +225,7 @@ final class Trip: ObservableObject {
         }
     }
 
-    /// Swipe left: the turn before, and from the nearest one back to the drive.
+    /// Swipe left → right: the turn before, and from the nearest one back to the drive.
     func previewPreviousTurn() {
         guard let shown = previewTurn else { return }
         let coming = comingTurns

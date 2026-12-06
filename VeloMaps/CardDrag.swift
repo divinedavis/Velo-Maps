@@ -35,12 +35,13 @@ enum CardDrag {
         abs(translation.width) > abs(translation.height) * 1.3 ? .sideways : .vertical
     }
 
-    /// A sideways drag let go: right = the next turn, left = the one before (or back to the
-    /// drive). A short, slow nudge is nothing. Uses the predicted end, so a quick flick counts.
+    /// A sideways drag let go: finger right → left = the next turn, like turning a page
+    /// (owner, 12/6; it was left → right); left → right = the one before, or back to the drive.
+    /// A short, slow nudge is nothing. Uses the predicted end, so a quick flick counts.
     enum Swipe { case next, previous }
     static func swipe(translation: CGFloat, predicted: CGFloat) -> Swipe? {
-        if translation > 60 || (translation > 20 && predicted > 160) { return .next }
-        if translation < -60 || (translation < -20 && predicted < -160) { return .previous }
+        if translation < -60 || (translation < -20 && predicted < -160) { return .next }
+        if translation > 60 || (translation > 20 && predicted > 160) { return .previous }
         return nil
     }
 

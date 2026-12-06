@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // Five Liquid Glass (iOS 26) takes on the bottom trip card. Each works in light and dark;
 // in dark the red is dimmed a step so it doesn't glare in a dark vehicle.
@@ -18,16 +19,50 @@ private func clock(_ t: TimeInterval) -> String {
 /// hold, "make it a tap"). A Button, so VoiceOver and the tests can press it.
 private struct TapToEnd: ViewModifier {
     let trip: Trip
+    /// Two taps (owner, 12/6: "The end ride button should be two taps"; it was one since
+    /// 11/22, and a 0.9 s hold before that): the first asks, the second ends. The question
+    /// goes away by itself after a few seconds, so a stray tap never ends a drive.
+    @State private var armed = false
+    @State private var disarm: Task<Void, Never>?
 
     func body(content: Content) -> some View {
-        Button { trip.endRide() } label: {
-            content.contentShape(Rectangle())
+        Button {
+            if armed {
+                disarm?.cancel()
+                trip.endRide()
+            } else {
+                withAnimation(.snappy) { armed = true }
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                disarm = Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(EndRideConfirm.window))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.snappy) { armed = false }
+                }
+            }
+        } label: {
+            content
+                .opacity(armed ? 0 : 1)
+                .overlay {
+                    if armed {
+                        Text("Tap again to end")
+                            .scaledFont(18, .bold).foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color(red: 0.70, green: 0.08, blue: 0.12), in: Capsule())
+                    }
+                }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("End ride")
+        .accessibilityLabel(armed ? "Tap again to end the ride" : "End ride")
         .accessibilityIdentifier("end-ride")
+        .onDisappear { disarm?.cancel() }
     }
+}
+
+enum EndRideConfirm {
+    /// Seconds the "Tap again to end" question stays before the button goes back.
+    static let window: Double = 4
 }
 
 private struct LineBadge: View {
@@ -349,7 +384,7 @@ struct GlassHeroCard: View {
                 .onEnded { v in
                     defer { axis = nil }
                     if axis == .sideways {
-                        // Right = the next turn, then the one after; left = back toward the drive.
+                        // Right → left = the next turn, then the one after; left → right = back.
                         let swipe = CardDrag.swipe(translation: v.translation.width, predicted: v.predictedEndTranslation.width)
                         withAnimation(.snappy) {
                             switch swipe {

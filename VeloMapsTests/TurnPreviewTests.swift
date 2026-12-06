@@ -78,10 +78,11 @@ struct TurnPreviewTests {
     }
 
     @Test func aSwipeNeedsToTravelOrBeAFlick() {
-        #expect(CardDrag.swipe(translation: 90, predicted: 100) == .next)
-        #expect(CardDrag.swipe(translation: 30, predicted: 220) == .next, "a quick flick counts")
-        #expect(CardDrag.swipe(translation: -90, predicted: -100) == .previous)
-        #expect(CardDrag.swipe(translation: -30, predicted: -220) == .previous)
+        // Finger right → left is the next turn (owner, 12/6), left → right goes back.
+        #expect(CardDrag.swipe(translation: -90, predicted: -100) == .next)
+        #expect(CardDrag.swipe(translation: -30, predicted: -220) == .next, "a quick flick counts")
+        #expect(CardDrag.swipe(translation: 90, predicted: 100) == .previous)
+        #expect(CardDrag.swipe(translation: 30, predicted: 220) == .previous)
         #expect(CardDrag.swipe(translation: 25, predicted: 40) == nil, "a nudge is nothing")
         #expect(CardDrag.swipe(translation: 10, predicted: 400) == nil)
     }

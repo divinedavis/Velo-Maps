@@ -82,7 +82,20 @@ struct NavLiveActivity: Widget {
                     }
                 }
             } minimal: {
-                Image(systemName: s.icon).font(.system(size: 14, weight: .bold)).foregroundStyle(veloRed)
+                // The smallest island (another app's activity is showing too, e.g. music): the
+                // arrow with the distance under it (owner, 12/6: "I should also get the distance").
+                if s.arrived {
+                    Image(systemName: "flag.checkered").font(.system(size: 13, weight: .bold)).foregroundStyle(veloRed)
+                } else {
+                    VStack(spacing: 0) {
+                        Image(systemName: s.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(veloRed)
+                        Text(NavDistance.short(Double(s.metres)))
+                            .font(.system(size: 9, weight: .bold, design: .rounded)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(s.instruction), \(NavDistance.text(Double(s.metres)))")
+                }
             }
             .keylineTint(veloRed)
         }

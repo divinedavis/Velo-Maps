@@ -122,7 +122,7 @@ final class HomeUITests: XCTestCase {
         shot.name = "search-rows"; shot.lifetime = .keepAlways
         add(shot)
         // Pick the open row: the preview says what kind of place it is and whether it's open.
-        app.buttons["search-result"].containing(.any, identifier: "row-open").firstMatch.tap()
+        app.buttons.matching(identifier: "search-result").containing(.any, identifier: "row-open").firstMatch.tap()
         XCTAssertTrue(app.buttons["start-navigation"].waitForExistence(timeout: 25), "no route preview")
         XCTAssertTrue(app.staticTexts["preview-kind"].waitForExistence(timeout: 5), "no kind of place on the preview")
         XCTAssertEqual(app.staticTexts["preview-kind"].label, "Clothing Store")
