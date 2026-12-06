@@ -1,0 +1,26 @@
+[Unit]
+Description=Velo Maps place details: kind + open now, from OpenStreetMap (python, sqlite, 127.0.0.1:3133)
+After=network.target
+
+[Service]
+Type=simple
+User=velomaps
+Group=velomaps
+EnvironmentFile=/etc/velomaps-places.env
+ExecStart=/usr/bin/python3 /opt/velomaps-places/velomaps_places.py
+WorkingDirectory=/opt/velomaps-places
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

@@ -58,7 +58,17 @@ enum Router {
         let heading = moving.map { (Double($0.bearing), 60.0) } ?? facing.map { (Double($0), 100.0) }
         if let i = apple.firstIndex(where: { fits($0, avoid: avoid, closures: closures, heading: heading) }) {
             var first = apple[i]
-            if enrich, serverEnabled, let m = await matched(first, name: name, timeout: timeout) { first = m }
+            if enrich, serverEnabled {
+                if let m = await matched(first, name: name, timeout: timeout) {
+                    first = m
+                } else if var same = ours.first(where: { FasterRoute.follows($0, first, from: 0) && FasterRoute.follows(first, $0, from: 0) }) {
+                    // The match didn't come back whole, but one of our routes is the same
+                    // drive: its signs and lanes, with Apple's traffic time.
+                    same.duration = first.duration
+                    same.trafficAware = true
+                    first = same
+                }
+            }
             return [first] + apple.enumerated().filter { $0.offset != i }.map(\.element) + ours
         }
         if !ours.isEmpty { return ours + apple }
@@ -176,7 +186,7 @@ enum Router {
         req.timeoutInterval = timeout
         req.setValue(AppSecrets.voiceToken, forHTTPHeaderField: "X-Velo-App")
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let shape = thinned(apple.points, max: 1_500).map { [($0.latitude * 1e6).rounded() / 1e6, ($0.longitude * 1e6).rounded() / 1e6] }
+        let shape = matchShape(apple.points).map { [($0.latitude * 1e6).rounded() / 1e6, ($0.longitude * 1e6).rounded() / 1e6] }
         req.httpBody = try? JSONSerialization.data(withJSONObject: ["shape": shape])
         guard let (data, resp) = try? await URLSession.shared.data(for: req),
               (resp as? HTTPURLResponse)?.statusCode == 200,
@@ -186,6 +196,28 @@ enum Router {
         m.closures = apple.closures
         m.trafficAware = apple.trafficAware
         return m
+    }
+
+    /// The line sent for matching: at most ~1,500 points, and never more than 150 m between two
+    /// of them. Apple's line has almost no points inside a tunnel (2.4 km straight through the
+    /// Lincoln Tunnel), and the matcher splits a trace at a long gap — the app then got only
+    /// part of the drive back and fell back to Apple's own steps (owner, 12/6).
+    static func matchShape(_ pts: [CLLocationCoordinate2D], max: Int = 1_500, gap: CLLocationDistance = 150) -> [CLLocationCoordinate2D] {
+        let base = thinned(pts, max: max)
+        guard var out = base.first.map({ [$0] }) else { return [] }
+        for p in base.dropFirst() {
+            let a = out[out.count - 1], d = a.distance(to: p)
+            if d > gap {
+                let n = Int((d / gap).rounded(.up))
+                for k in 1..<n {
+                    let t = Double(k) / Double(n)
+                    out.append(.init(latitude: a.latitude + (p.latitude - a.latitude) * t,
+                                     longitude: a.longitude + (p.longitude - a.longitude) * t))
+                }
+            }
+            out.append(p)
+        }
+        return out
     }
 
     /// At most `max` points, always keeping the first and last (a long Apple line is sent as
@@ -356,7 +388,9 @@ enum Router {
             let icon = lower.contains("left") ? "arrow.turn.up.left" : lower.contains("right") ? "arrow.turn.up.right" : "arrow.up"
             let (verb, street) = appleInstruction(t)
             turns.append(TurnSpec(coordinate: at, icon: icon, verb: verb, street: street))
-            if !street.isEmpty { roads.append(RoadSpec(coordinate: at, name: street)) }
+            // "toward Lincoln Tunnel, New York City" is where the road leads, not the road the
+            // car is on (owner, 12/6: the label said the tunnel before entering it).
+            if !street.isEmpty, !verb.hasSuffix("toward") { roads.append(RoadSpec(coordinate: at, name: street)) }
         }
         if roads.isEmpty || roads[0].coordinate.distance(to: coords[0]) > 1 {
             roads.insert(RoadSpec(coordinate: coords[0], name: r.name.isEmpty ? name : r.name), at: 0)

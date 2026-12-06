@@ -284,6 +284,8 @@ struct HomeView: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var query = ""
     @State private var preview: Route?
+    /// The destination's kind, hours, phone and website for the preview card (owner, 12/6).
+    @State private var previewInfo: PlaceInfo?
     @State private var routing = false
     @State private var error: String?
     @State private var detent: PresentationDetent = HomeView.half
@@ -344,7 +346,9 @@ struct HomeView: View {
                 }
                 if let preview {
                     MapPolyline(coordinates: preview.points).stroke(Color.tripRed(.light), lineWidth: 7)
-                    Marker(preview.destination, coordinate: preview.points[preview.points.count - 1]).tint(Color.tripRed(.light))
+                    Marker(preview.destination, systemImage: previewInfo?.icon ?? "mappin",
+                           coordinate: preview.points[preview.points.count - 1])
+                        .tint(previewInfo?.tint ?? Color.tripRed(.light))
                 } else if category != nil {
                     ForEach(categoryResults) { p in
                         Marker(p.name, systemImage: p.icon, coordinate: p.coordinate).tint(category?.color ?? .red)
@@ -421,6 +425,7 @@ struct HomeView: View {
             guard on else { return }
             model.searchRequested = false
             preview = nil
+            previewInfo = nil
             cancelSearch()
             searching = true
             withAnimation { detent = .large }
@@ -530,7 +535,12 @@ struct HomeView: View {
         // fades in as the sheet is pulled up, instead of its first line poking out.
         let compact = sheetShown <= Self.peekHeight + 24
         return VStack(alignment: .leading, spacing: 12) {
-            searchBar
+            // Previewing a route: the sheet is about the place, not a new search (owner, 12/6).
+            if let preview {
+                if compact { previewPeek(preview) }
+            } else {
+                searchBar
+            }
             if !compact { sheetList.transition(.opacity) }
         }
         .padding(.top, compact ? Self.peekMargin : 18)
@@ -609,13 +619,21 @@ struct HomeView: View {
     private var results: some View {
         VStack(spacing: 0) {
             ForEach(search.results.prefix(8), id: \.self) { r in
+                let detail = search.details[PlaceDetailsLookup.key(r.title, r.subtitle)]
                 Button { Task { await choose(r) } } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "mappin.circle.fill").scaledFont(28).foregroundStyle(Color.tripRed(.light))
+                        // The kind of place, like Apple Maps (owner, 12/6): a shirt for a
+                        // clothing store; a red pin for an address or until it's known.
+                        let style = detail ?? .address
+                        Image(systemName: style.icon)
+                            .scaledFont(15, .semibold).foregroundStyle(.white)
+                            .frame(width: 32, height: 32)
+                            .background(style.tint, in: Circle())
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(r.title).scaledFont(16, .semibold).foregroundStyle(.primary)
-                            if !r.subtitle.isEmpty {
-                                Text(r.subtitle).scaledFont(13).foregroundStyle(Color.primary.opacity(0.7)).lineLimit(1)
+                            if !r.subtitle.isEmpty || detail?.open != nil {
+                                OpenLine(detail: detail, address: r.subtitle)
                             }
                         }
                         Spacer(minLength: 0)
@@ -728,17 +746,84 @@ struct HomeView: View {
         }
     }
 
+    /// A round button beside the place's name (Call, Website, Save).
+    private func previewAction(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).scaledFont(17, .semibold)
+                .foregroundStyle(Color.tripRed(.light))
+                .frame(width: 44, height: 44)
+                .background(Color.primary.opacity(0.08), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    /// The smallest sheet while previewing: the place and the time, no search field.
+    private func previewPeek(_ r: Route) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: previewInfo?.icon ?? "mappin").scaledFont(15, .semibold).foregroundStyle(.white)
+                .frame(width: 32, height: 32).background(previewInfo?.tint ?? Color.tripRed(.light), in: Circle())
+                .accessibilityHidden(true)
+            Text(r.destination).scaledFont(17, .bold).lineLimit(1)
+            Spacer(minLength: 4)
+            Text("\(Int(((r.duration ?? r.length / r.etaSpeed) / 60).rounded(.up))) min").scaledFont(17, .semibold).monospacedDigit()
+        }
+        .frame(minHeight: 46)
+        .padding(.horizontal, Self.peekMargin + 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("preview-peek")
+    }
+
     private func previewCard(_ r: Route) -> some View {
         VStack(alignment: .leading, spacing: 14) {
+            // The place first, like Apple Maps' and Google Maps' place cards (owner, 12/6):
+            // name, what kind of place, open now, and Call / Website / Save.
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(r.destination).scaledFont(22, .bold).lineLimit(2)
+                        .accessibilityIdentifier("preview-name")
+                    if let kind = previewInfo?.kind {
+                        Text(kind).scaledFont(15, .medium).foregroundStyle(Color.primary.opacity(0.75))
+                            .accessibilityIdentifier("preview-kind")
+                    }
+                    if let open = previewInfo?.open {
+                        HStack(spacing: 0) {
+                            Text(open ? "Open" : "Closed")
+                                .foregroundStyle(open ? Color(red: 0.13, green: 0.62, blue: 0.30) : Color(red: 0.86, green: 0.20, blue: 0.20))
+                                .fontWeight(.semibold)
+                            if let when = previewInfo?.statusWhen {
+                                Text(" · \(when)").foregroundStyle(Color.primary.opacity(0.75))
+                            }
+                        }
+                        .scaledFont(15)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("preview-open")
+                    }
+                }
+                Spacer(minLength: 0)
+                if let phone = previewInfo?.phone,
+                   let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) {
+                    previewAction("phone.fill", label: "Call", id: "preview-call") { UIApplication.shared.open(url) }
+                }
+                if let site = previewInfo?.website {
+                    previewAction("safari.fill", label: "Website", id: "preview-website") { UIApplication.shared.open(site) }
+                }
+                let saved = places.row.contains { $0.sameSpot(as: destinationPlace(r)) }
+                previewAction(saved ? "mappin.circle.fill" : "mappin.and.ellipse",
+                              label: saved ? "Saved to Places" : "Add to Places", id: "save-place") {
+                    if !saved { places.set(.pinned, to: destinationPlace(r)) }
+                }
+            }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 BigTripTime(minutes: Int(((r.duration ?? r.length / r.etaSpeed) / 60).rounded(.up)))
                     .accessibilityIdentifier("preview-time")
                 Spacer()
                 Text(walkDistance(r.length)).scaledFont(17, .semibold).monospacedDigit()
             }
-            HStack(alignment: .top) {
+            if r.via != nil || ClosureCheck.note(r.closures) != nil {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(r.destination).scaledFont(17, .bold).lineLimit(2)
                     if let via = r.via { Text("via \(via)").scaledFont(14, .medium).foregroundStyle(Color.primary.opacity(0.75)) }
                     if let note = ClosureCheck.note(r.closures) {
                         Label(note, systemImage: "road.lanes.curved.right")
@@ -747,17 +832,6 @@ struct HomeView: View {
                             .accessibilityIdentifier("closure-note")
                     }
                 }
-                Spacer()
-                let saved = places.row.contains { $0.sameSpot(as: destinationPlace(r)) }
-                Button {
-                    if !saved { places.set(.pinned, to: destinationPlace(r)) }
-                } label: {
-                    Image(systemName: saved ? "mappin.circle.fill" : "mappin.and.ellipse").scaledFont(22, .semibold)
-                        .foregroundStyle(Color.tripRed(.light)).frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(saved ? "Saved to Places" : "Add to Places")
-                .accessibilityIdentifier("save-place")
             }
             // No Look Around image here (owner, 11/22): it pushed Start off the half sheet.
             HStack(spacing: 10) {
@@ -856,6 +930,7 @@ struct HomeView: View {
     private func closePreview() {
         withAnimation {
             preview = nil
+            previewInfo = nil
             detent = Self.half
         }
         if let c = location.fix?.coordinate { recenter(c) }
@@ -887,14 +962,15 @@ struct HomeView: View {
                 return
             }
             places.addRecent(place)
+            let detail = search.details[PlaceDetailsLookup.key(completion.title, completion.subtitle)]
             query = ""
-            await route(to: place)
+            await route(to: place, info: PlaceInfo(item: item, detail: detail, osmKind: detail?.kind))
         } catch {
             self.error = "Couldn't find that place: \(error.localizedDescription)"
         }
     }
 
-    private func route(to place: SavedPlace) async {
+    private func route(to place: SavedPlace, info: PlaceInfo? = nil) async {
         error = nil
         guard let fix = location.fix else { error = "Waiting for your location…"; return }
         routing = true
@@ -909,9 +985,17 @@ struct HomeView: View {
             category = nil
             withAnimation {
                 preview = route
+                previewInfo = info
                 detent = Self.half
             }
             frame(route.points, detent: Self.half)
+            // A saved or recent place: look up what kind of place it is and its hours.
+            if info == nil, place.kind == .recent || place.kind == .pinned {
+                let found = await PlaceDetailsLookup.info(name: place.name, at: place.coordinate)
+                if preview?.points.last?.distance(to: route.points[route.points.count - 1]) == 0 {
+                    withAnimation { previewInfo = found }
+                }
+            }
         } catch {
             self.error = "Couldn't get a route: \(error.localizedDescription)"
         }
@@ -1064,7 +1148,7 @@ struct MapModesSheet: View {
 final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDelegate {
     @Published private(set) var results: [MKLocalSearchCompletion] = []
     private let completer = MKLocalSearchCompleter()
-    var query = "" { didSet { completer.queryFragment = query; if query.isEmpty { results = [] } } }
+    var query = "" { didSet { completer.queryFragment = query; if query.isEmpty { results = []; details = [:] } } }
     var region: MKCoordinateRegion? { didSet { if let region { completer.region = region } } }
 
     override init() {
@@ -1074,9 +1158,29 @@ final class PlaceSearch: NSObject, ObservableObject, MKLocalSearchCompleterDeleg
         completer.regionPriority = .required
     }
 
+    /// Icon and open/closed per row (PlaceDetails), keyed by PlaceDetailsLookup.key.
+    @Published private(set) var details: [String: PlaceDetail] = [:]
+    private var detailTask: Task<Void, Never>?
+
     nonisolated func completerDidUpdateResults(_ c: MKLocalSearchCompleter) {
         let r = c.results
-        Task { @MainActor in results = r }
+        Task { @MainActor in
+            results = r
+            loadDetails(for: Array(r.prefix(8)))
+        }
+    }
+
+    /// One Apple search + one server lookup per pause in typing (0.35 s), never per keystroke.
+    private func loadDetails(for rows: [MKLocalSearchCompletion]) {
+        detailTask?.cancel()
+        let q = query, region = region
+        detailTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.35))
+            guard !Task.isCancelled else { return }
+            let found = await PlaceDetailsLookup.details(for: rows, query: q, region: region)
+            guard !Task.isCancelled, let self, self.query == q else { return }
+            self.details.merge(found) { _, new in new }
+        }
     }
 
     nonisolated func completer(_ c: MKLocalSearchCompleter, didFailWithError error: Error) {}

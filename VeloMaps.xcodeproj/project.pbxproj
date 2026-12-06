@@ -89,6 +89,7 @@
 		9D6DCD8AEC54781AC30AD822 /* Readability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35690661AC6F1D578D8F5BF4 /* Readability.swift */; };
 		9F6FFDC790C1903E4C13467D /* WalkMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C1EF73DD5A5539675F8AB84 /* WalkMapView.swift */; };
 		A2EDB55B7C22038224C58862 /* CardDragTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7717493AC18B33FE44A9369E /* CardDragTests.swift */; };
+		A3F3C597B130BA803239FDB6 /* PlaceDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77B147F3726D98AB2D24DC46 /* PlaceDetails.swift */; };
 		A6B2DE8C7ADB4EB289BD292D /* VeloIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AD6EF1F45D7AF2167626986 /* VeloIntents.swift */; };
 		A91822C3F7C5B20CA5489BFB /* Pothole.swift in Sources */ = {isa = PBXBuildFile; fileRef = 868B047B581941CA3316D432 /* Pothole.swift */; };
 		A98B9334C12A42808D57FA89 /* OpenSearchIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 583BA961038A69F532A5D691 /* OpenSearchIntent.swift */; };
@@ -135,6 +136,7 @@
 		E9F25F5F6DDA46FE3A987EC3 /* VoiceCueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF40C3B07DE63DD8561EC4C7 /* VoiceCueTests.swift */; };
 		EC23C54C85E2C355F28120F3 /* cue-in-1-9-miles.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 64D6C5F6CEFADA2DCD6149A9 /* cue-in-1-9-miles.mp3 */; };
 		EC48C25C97B0258BC6636D80 /* Closures.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBEC96B87C1BBBCBD59BAC39 /* Closures.swift */; };
+		ECD72B93F6C33FE465DB1BEE /* PlaceDetailsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1715B4E55109F0567501B33 /* PlaceDetailsTests.swift */; };
 		EDAA7E27CCFFE2E103B67F68 /* Router.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9EA014A1B1A9F1B89B4E58F /* Router.swift */; };
 		EDBB5E85D2493D34AB1B7851 /* SystemSurfacesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C2C6CE1D6C796A53EB27F49 /* SystemSurfacesUITests.swift */; };
 		EDD9340B0BC420E8645A20CE /* ReportMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2508B8D1102329ADD59647AD /* ReportMenu.swift */; };
@@ -262,6 +264,7 @@
 		7688E8BCFEE08F7604D6E883 /* TripTimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripTimeTests.swift; sourceTree = "<group>"; };
 		7717493AC18B33FE44A9369E /* CardDragTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDragTests.swift; sourceTree = "<group>"; };
 		77306DFB4B25A980777DF9C1 /* valhalla_hh_drive.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = valhalla_hh_drive.json; sourceTree = "<group>"; };
+		77B147F3726D98AB2D24DC46 /* PlaceDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceDetails.swift; sourceTree = "<group>"; };
 		79FDAEF3917C62AA16561C1F /* cue-arrive-at-west-96th-street.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-arrive-at-west-96th-street.mp3"; sourceTree = "<group>"; };
 		7C2C4B93EF1229644CD747E0 /* cue-your-stop-is-next-columbus-av-w-96-st.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-your-stop-is-next-columbus-av-w-96-st.mp3"; sourceTree = "<group>"; };
 		7C708CC86B357FBB2401F335 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -304,6 +307,7 @@
 		BE4DAE7EBC92850FEAB0FB9A /* cue-in-0-2-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-0-2-miles.mp3"; sourceTree = "<group>"; };
 		BF76B5EEFEDB9AE52F656187 /* VeloMapsWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = VeloMapsWidgets.entitlements; sourceTree = "<group>"; };
 		C0D40994AB6FD6FC227330BE /* AppIntentsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIntentsUITests.swift; sourceTree = "<group>"; };
+		C1715B4E55109F0567501B33 /* PlaceDetailsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceDetailsTests.swift; sourceTree = "<group>"; };
 		C4E4699EC6116574DFB6F55E /* WidgetLinkUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLinkUITests.swift; sourceTree = "<group>"; };
 		C803D127340667FB58AAFF5D /* cue-in-700-feet.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-700-feet.mp3"; sourceTree = "<group>"; };
 		CF5EF4817A96247E4FC4190B /* cue-in-1-4-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-1-4-miles.mp3"; sourceTree = "<group>"; };
@@ -368,6 +372,7 @@
 				508FDC3D28B58B643BB376FC /* LiveActivityTests.swift */,
 				5B7FDFAD3586C5C50FFD920C /* LiveNavigationTests.swift */,
 				DBEB995E61137D62ADCC561E /* osrm_hh_drive.json */,
+				C1715B4E55109F0567501B33 /* PlaceDetailsTests.swift */,
 				3BF828CB7672AC8DE2A1888A /* PlaceEntityTests.swift */,
 				58AC9F4A77C1925CFA7BCFA2 /* PlacesTests.swift */,
 				DD3386B03383010D5981585F /* RouteBuildSpeedTests.swift */,
@@ -441,6 +446,7 @@
 				7C708CC86B357FBB2401F335 /* Info.plist */,
 				7E200645BF3E0302A4E0E73B /* LocationService.swift */,
 				41813ECBD67C820C8DF8CF98 /* Metrics.swift */,
+				77B147F3726D98AB2D24DC46 /* PlaceDetails.swift */,
 				035EF1FE0F80811684B34E0C /* Places.swift */,
 				868B047B581941CA3316D432 /* Pothole.swift */,
 				92B482AB71372DECCC2D80FE /* PrivacyInfo.xcprivacy */,
@@ -816,6 +822,7 @@
 				21529031173C680D38BE2521 /* NavActivity.swift in Sources */,
 				43985DED721BC79E938B2A31 /* NavActivityController.swift in Sources */,
 				1BC428B73EB962575F12D9BE /* OpenSearchIntent.swift in Sources */,
+				A3F3C597B130BA803239FDB6 /* PlaceDetails.swift in Sources */,
 				136B669C07849173154552BD /* PlaceEntity.swift in Sources */,
 				DC4CC1F474BA2B798BF69BEC /* Places.swift in Sources */,
 				A91822C3F7C5B20CA5489BFB /* Pothole.swift in Sources */,
@@ -858,6 +865,7 @@
 				968BB5776EDE98782F62025A /* LaneTests.swift in Sources */,
 				B320BD10668E8864E418099D /* LiveActivityTests.swift in Sources */,
 				950264D9179E612DB4FF11BE /* LiveNavigationTests.swift in Sources */,
+				ECD72B93F6C33FE465DB1BEE /* PlaceDetailsTests.swift in Sources */,
 				9C2F9310395BF522DBD35CE6 /* PlaceEntityTests.swift in Sources */,
 				5EA8873A645ACF8C6E9BED97 /* PlacesTests.swift in Sources */,
 				756637AF174260A74F33E5C6 /* RouteBuildSpeedTests.swift in Sources */,

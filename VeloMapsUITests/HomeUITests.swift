@@ -26,6 +26,9 @@ final class HomeUITests: XCTestCase {
         let start = app.buttons["start-navigation"]
         XCTAssertTrue(start.waitForExistence(timeout: 25), "no route preview")
         XCTAssertTrue(app.descendants(matching: .any)["route-preview"].exists)
+        // The preview is about the place: no search field on it (owner, 12/6).
+        XCTAssertFalse(app.textFields["where-to"].exists, "Where to? should hide during a route preview")
+        XCTAssertEqual(app.staticTexts["preview-name"].label, "Symphony Space")
         // Start is on screen on the half sheet, not pushed below it by a Look Around image (11/22).
         XCTAssertTrue(start.isHittable, "Start should be visible without dragging the sheet up")
         XCTAssertFalse(app.descendants(matching: .any)["look-around"].exists)
@@ -98,6 +101,36 @@ final class HomeUITests: XCTestCase {
         app.buttons["place-home"].tap()
         XCTAssertTrue(app.buttons["start-navigation"].waitForExistence(timeout: 25), "Home did not route")
         XCTAssertTrue(app.descendants(matching: .any)["route-preview"].descendants(matching: .any)["data-credit"].exists)
+    }
+
+    /// Search rows say what kind of place each is and whether it's open (owner, 12/6), like
+    /// Apple Maps: a green "Open" or red "Closed" before the address.
+    func testSearchRowsShowOpenOrClosed() {
+        let app = launch(["-demoPlaceDetails", "YES"])
+        let field = app.textFields["where-to"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Starbucks")
+        XCTAssertTrue(app.buttons["search-result"].firstMatch.waitForExistence(timeout: 20), "no search results")
+        let open = app.descendants(matching: .any)["row-open"].firstMatch
+        let closed = app.descendants(matching: .any)["row-closed"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 15) || closed.waitForExistence(timeout: 1),
+                      "no Open/Closed on any row")
+        if open.exists { XCTAssertEqual(open.label, "Open") }
+        if closed.exists { XCTAssertEqual(closed.label, "Closed") }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "search-rows"; shot.lifetime = .keepAlways
+        add(shot)
+        // Pick the open row: the preview says what kind of place it is and whether it's open.
+        app.buttons["search-result"].containing(.any, identifier: "row-open").firstMatch.tap()
+        XCTAssertTrue(app.buttons["start-navigation"].waitForExistence(timeout: 25), "no route preview")
+        XCTAssertTrue(app.staticTexts["preview-kind"].waitForExistence(timeout: 5), "no kind of place on the preview")
+        XCTAssertEqual(app.staticTexts["preview-kind"].label, "Clothing Store")
+        XCTAssertTrue(app.descendants(matching: .any)["preview-open"].label.hasPrefix("Open"))
+        XCTAssertTrue(app.buttons["start-navigation"].isHittable, "Start must stay on the half sheet")
+        let card = XCTAttachment(screenshot: app.screenshot())
+        card.name = "preview-card"; card.lifetime = .keepAlways
+        add(card)
     }
 
     func testPlacesRowRoutesHome() {

@@ -177,6 +177,9 @@ def match(shape):
     body = valhalla("/trace_route", {
         "shape": [{"lat": round(a, 6), "lon": round(b, 6)} for a, b in shape],
         "costing": "auto", "shape_match": "map_snap",
+        # The phone fills long gaps (tunnels) itself; a wide breakage distance keeps the whole
+        # drive one match if a gap still gets through.
+        "trace_options": {"breakage_distance": 10000},
         "directions_options": {"units": "kilometers"},
         "format": "osrm", "shape_format": "geojson",
         "banner_instructions": False, "voice_instructions": False,

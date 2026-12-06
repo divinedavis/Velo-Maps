@@ -31,6 +31,7 @@ struct ValhallaRouteTests {
         #expect(Router.appleInstruction("Turn right onto W 72nd St") == ("Turn right onto", "W 72nd St"))
         #expect(Router.appleInstruction("Keep left toward I-95 N") == ("Keep left toward", "I-95 N"))
         #expect(Router.appleInstruction("Make a U-turn") == ("Make a U-turn", ""))
+        #expect(Router.appleInstruction("Keep right toward Lincoln Tunnel, New York City").verb == "Keep right toward")
     }
 
     @Test func appleRouteFitsOnlyWithoutClosuresReportsOrAWrongWayStart() throws {
@@ -50,5 +51,16 @@ struct ValhallaRouteTests {
         let t = Router.thinned(pts, max: 1_500)
         #expect(t.count == 1_500 && t.first?.latitude == pts.first?.latitude && t.last?.latitude == pts.last?.latitude)
         #expect(Router.thinned(Array(pts.prefix(10)), max: 1_500).count == 10)
+    }
+
+    /// A tunnel: Apple's line jumps 2.4 km with no points; the shape sent for matching has a
+    /// point at least every 150 m, so the matcher keeps the drive in one piece (12/6).
+    @Test func longGapsAreFilledBeforeMatching() {
+        let a = CLLocationCoordinate2D(latitude: 40.7628, longitude: -74.0243)     // NJ end of the tunnel
+        let b = CLLocationCoordinate2D(latitude: 40.7590, longitude: -73.9990)     // Manhattan end
+        let shape = Router.matchShape([a, b])
+        #expect(shape.first?.latitude == a.latitude && shape.last?.latitude == b.latitude)
+        #expect(zip(shape, shape.dropFirst()).allSatisfy { $0.distance(to: $1) <= 151 })
+        #expect(shape.count > 10)
     }
 }
