@@ -1,0 +1,5 @@
+Search results now show what kind of place each one is, like a shirt for a clothing store or a fork and knife for a restaurant, with a green Open or a red Closed and when that changes.
+
+When you pick a place, the route preview is all about it: no search field, just the name, what kind of place it is, whether it's open and when it closes, and buttons to call or visit its website.
+
+Routes through tunnels now keep their highway signs and lane guidance, and the road name under your car no longer shows a tunnel before you've reached it.
