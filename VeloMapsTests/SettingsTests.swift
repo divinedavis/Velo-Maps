@@ -14,19 +14,19 @@ struct SettingsTests {
     }
 
     @Test func voiceSpeaksTheTurnWhenItsBannerAppears() {
-        let trip = Trip(defaults: defaults(["turnAhead": "200"]))
+        let trip = Trip(defaults: defaults(["turnAhead": "400"]))
         var said: [String] = []
         trip.speak = { said.append($0.fallback) }
-        trip.advance(by: 12)                       // 108 m at 9 m/s: now inside the 108 m window
+        trip.advance(by: 20)                       // 180 m at 9 m/s: 220 m left, inside 800 ft
         #expect(trip.bannerClose)
         #expect(said.contains { $0.hasPrefix("In ") && $0.hasSuffix("turn left onto W 96 St") }, "said: \(said)")
     }
 
     @Test func voiceOffStaysQuiet() {
-        let trip = Trip(defaults: defaults(["turnAhead": "200", SettingKey.voice: false]))
+        let trip = Trip(defaults: defaults(["turnAhead": "400", SettingKey.voice: false]))
         var said: [String] = []
         trip.speak = { said.append($0.fallback) }
-        trip.advance(by: 12)
+        trip.advance(by: 20)
         #expect(trip.bannerClose)
         #expect(said.isEmpty)
     }
