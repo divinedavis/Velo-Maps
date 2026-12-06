@@ -269,9 +269,12 @@ enum Router {
             let ramp = type == "on ramp" || type == "off ramp"
             // Road segment for the current-road label and lanes.
             if type != "arrive" {
+                // No name (ramps, the tunnel helix): say where it goes, or show no label at all —
+                // a pill saying "Road" (owner, 12/6) helps nobody.
+                let sign = (s.destinations ?? "").isEmpty ? nil : HighwaySign(kind: .exit, osrmDestinations: s.destinations!)
                 let label = !street.isEmpty ? street
-                    : ramp ? (type == "off ramp" ? "Exit" : "Ramp") + ((s.destinations ?? "").isEmpty ? "" : " to \(HighwaySign(kind: .exit, osrmDestinations: s.destinations!).shields.first ?? HighwaySign(kind: .exit, osrmDestinations: s.destinations!).destinations.first ?? "")")
-                    : "Road"
+                    : ramp ? (type == "off ramp" ? "Exit" : "Ramp") + (sign.flatMap { $0.shields.first ?? $0.destinations.first }.map { " to \($0)" } ?? "")
+                    : sign.flatMap { $0.shields.first ?? $0.destinations.first }.map { "To \($0)" } ?? ""
                 let laneCounts = (s.intersections ?? []).dropFirst().compactMap { $0.lanes?.count }
                     + ((i + 1 < steps.count) ? [steps[i + 1].intersections?.first?.lanes?.count].compactMap { $0 } : [])
                 let lanes = laneCounts.max() ?? (motorway ? 2 : 1)
@@ -279,7 +282,10 @@ enum Router {
                                       lanes: lanes, twoWay: !(motorway || ramp)))
                 if s.distance > longest.1, !street.isEmpty { longest = (street, s.distance) }
             }
-            // Maneuver for the turn banner and voice.
+            // Maneuver for the turn banner and voice. A bend in the street you're already on is
+            // not a choice: our router calls Dyer Avenue's curve "continue, slight left", and it
+            // was announced as "Keep left" with the left lane lit (owner, 12/6).
+            if isBend(type: type, modifier: mod, street: street, previous: i > 0 ? steps[i - 1] : nil) { continue }
             guard let spec = turnSpec(type: type, modifier: mod, street: street, step: s, at: loc) else { continue }
             turns.append(spec)
         }
@@ -289,6 +295,15 @@ enum Router {
                           turns: turns, roads: roads, points: points)
         route.duration = r.duration
         return route
+    }
+
+    /// "continue" or "new name" with a slight bend, on the same street (or no name on either):
+    /// the road curves, nobody has to pick a lane. Real splits come as "fork".
+    static func isBend(type: String, modifier: String, street: String, previous: OSRMStep?) -> Bool {
+        guard ["continue", "new name"].contains(type), modifier.hasPrefix("slight") || modifier == "straight" else { return false }
+        guard let previous else { return false }
+        let before = !(previous.name ?? "").isEmpty ? previous.name! : (previous.ref ?? "")
+        return before == street
     }
 
     /// Highways: OSRM's motorway class when present; otherwise a route number (NY 9A, I 87) or

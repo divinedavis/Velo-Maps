@@ -260,7 +260,8 @@ final class Trip: ObservableObject {
     var speedStyle: Int { settings.number("speedStyle").map(Int.init) ?? 1 }
 
     /// Road the vehicle is on now, and its heading (for the current-road label).
-    var currentRoad: RoadSpec? { route.road(at: progress * route.length) }
+    /// The road under the car; nil on an unnamed stretch (no "Road" placeholder, 12/6).
+    var currentRoad: RoadSpec? { route.road(at: progress * route.length).flatMap { $0.name.isEmpty ? nil : $0 } }
     var compassHeading: String {
         let h = route.smoothedHeading(at: progress * route.length, window: 40)
         return ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Int((h + 22.5) / 45) % 8]
@@ -355,7 +356,13 @@ final class Trip: ObservableObject {
             // vehicle glides instead of jumping once a second.
             // Only coast while the last fix was on the route: off it, the vehicle must not keep
             // gliding down the planned road (seen 11/8 in a simulated drive).
-            if !arrived, offRouteFixes == 0 { targetDistance = min(route.length, targetDistance + liveSpeed * dt) }
+            // With no fix for a while (a tunnel), slow the guess down and stop: in the Lincoln
+            // Tunnel the car was drawn out the other end while the rider was still inside
+            // (owner, 12/6). Behind is safer than ahead — the next fix moves it on.
+            if !arrived, offRouteFixes == 0 {
+                let quiet = lastGoodFix.map { now.timeIntervalSince($0) } ?? 0
+                targetDistance = min(route.length, targetDistance + liveSpeed * Self.coastFactor(quiet) * dt)
+            }
             distance += (targetDistance - distance) * (1 - exp(-dt / 0.5))
             if let stop, targetDistance >= stopAt - 30 { reachStop(stop) }
             endPreviewIfPassed()
@@ -375,6 +382,17 @@ final class Trip: ObservableObject {
     }
     private var sincePublish: TimeInterval = 0
     private var lastAdvanceAt: Date?
+
+    /// How much of the last GPS speed to keep going at, `quiet` seconds after the last good
+    /// fix: all of it for 3 s (fixes come once a second), then down to nothing by 20 s.
+    nonisolated static func coastFactor(_ quiet: TimeInterval) -> Double {
+        quiet <= 3 ? 1 : max(0, 1 - (quiet - 3) / 17)
+    }
+    /// Fixes vaguer than this (a tunnel, an underpass) neither move the car nor count as
+    /// leaving the route.
+    nonisolated static let usableAccuracy: CLLocationAccuracy = 65
+    /// Where the last good fix put the car: after a gap, a fix may pull it back to here.
+    private var confirmedDistance: CLLocationDistance = 0
 
     /// The map's display link drives `advance` and stops while the app is in the background
     /// (screen locked, another app open). Live trips then catch up here from each GPS fix, so
@@ -400,6 +418,7 @@ final class Trip: ObservableObject {
     /// Live: a new GPS fix. Snaps it to the route, takes its speed, and flags leaving the route.
     func update(fix: CLLocation) {
         guard live, !arrived else { return }
+        guard fix.horizontalAccuracy >= 0, fix.horizontalAccuracy <= Self.usableAccuracy else { return }
         if fix.speed >= 0 { liveSpeed = fix.speed }
         let tolerance = max(35, fix.horizontalAccuracy * 1.5)
         // Only accept a point on the route we could actually have driven to since the last good
@@ -407,8 +426,12 @@ final class Trip: ObservableObject {
         // pull the vehicle down the road, in the search window or beyond it.
         let since = lastGoodFix.map { fix.timestamp.timeIntervalSince($0) } ?? .infinity
         let reach = 200 + max(liveSpeed, 15) * since * 1.5
+        // Behind the guess is fine back to the last good fix: a guess that ran ahead in a
+        // tunnel must not turn the real position into "off the route" (owner, 12/6: it
+        // rerouted every 15 s after the Lincoln Tunnel).
+        let floor = min(targetDistance, confirmedDistance) - 50
         func plausible(_ c: (distance: CLLocationDistance, offBy: Double)) -> Bool {
-            c.offBy <= tolerance && c.distance >= targetDistance - 50 && c.distance - targetDistance <= reach
+            c.offBy <= tolerance && c.distance >= floor && c.distance - confirmedDistance <= reach
         }
         var snap = route.snap(fix.coordinate, near: targetDistance)
         if !plausible(snap) {
@@ -421,6 +444,7 @@ final class Trip: ObservableObject {
         } else {
             offRouteFixes = 0
             targetDistance = snap.distance
+            confirmedDistance = snap.distance
             lastGoodFix = fix.timestamp
         }
     }
@@ -436,6 +460,7 @@ final class Trip: ObservableObject {
         route = newRoute
         distance = 0
         targetDistance = 0
+        confirmedDistance = 0
         offRouteFixes = 0
         lastGoodFix = nil
         offRoute = false

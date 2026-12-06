@@ -328,20 +328,38 @@ struct GlassHeroCard: View {
                 Text(trip.route.kind == .drive ? "Via \(trip.route.via ?? trip.route.destination)" : "Next: \(trip.nextStopName)")
                     .scaledFont(14, .bold)
                     .accessibilityIdentifier("next-stop")
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    HStack {
-                        Text("End ride")
-                        Spacer()
-                        Text(clock(trip.elapsed)).monospacedDigit()
+                // Two pills (owner, 12/6): when you'll get there, then End ride.
+                HStack(spacing: 10) {
+                    TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                        VStack(spacing: 0) {
+                            Text(ctx.date.addingTimeInterval(Double(trip.minutesLeft) * 60)
+                                .formatted(date: .omitted, time: .shortened))
+                                .scaledFont(17, .bold).monospacedDigit()
+                            Text("arrival").scaledFont(11, .semibold).foregroundStyle(Color.primary.opacity(0.75))
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 50)
+                        .glassEffect(.regular, in: .capsule)
                     }
-                    .scaledFont(15, .semibold)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 50)
-                    .glassEffect(.regular.tint(Color.tripRed(scheme)).interactive(), in: .capsule)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("eta-pill")
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        HStack {
+                            Text("End ride")
+                            Spacer()
+                            Text(clock(trip.elapsed)).monospacedDigit()
+                        }
+                        .scaledFont(15, .semibold)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 50)
+                        .glassEffect(.regular.tint(Color.tripRed(scheme)).interactive(), in: .capsule)
+                    }
+                    .modifier(TapToEnd(trip: trip))
+                    .clipShape(Capsule())
                 }
-                .modifier(TapToEnd(trip: trip))
-                .clipShape(Capsule())
             }
             // Laid out from the first moment of a drag so it can be measured
             // (the height is kept after that) and revealed under the finger,

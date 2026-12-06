@@ -9,3 +9,9 @@ End ride now takes two taps, so a stray touch can't end your drive. The first ta
 To look ahead at your coming turns, swipe the trip card from right to left. Swipe left to right to go back.
 
 When another app is also showing in the Dynamic Island, like music, Velo's side now shows the distance to your next turn under the arrow.
+
+In tunnels, where there's no GPS, Velo no longer races your car ahead to the far end. It slows its guess down and waits, and the moment GPS comes back it puts you where you really are, instead of thinking you've left the route and rerouting over and over.
+
+A street that just bends no longer gets a "Keep left" or "Keep right" with a lane lit up. Unnamed ramps now say where they lead instead of "Road".
+
+The trip card now has two pills at the bottom: your arrival time, and End ride.

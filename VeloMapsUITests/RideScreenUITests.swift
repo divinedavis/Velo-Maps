@@ -11,6 +11,10 @@ final class RideScreenUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["trip-destination"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["next-stop"].label, "Next: CPW / W 77 St", "next stop missing from the card")
         XCTAssertTrue(app.buttons["end-ride"].exists, "End ride button missing from the card")
+        // The arrival time sits in its own pill to the left of End ride (owner, 12/6).
+        let eta = app.descendants(matching: .any)["eta-pill"]
+        XCTAssertTrue(eta.exists, "no arrival pill")
+        XCTAssertLessThan(eta.frame.maxX, app.buttons["end-ride"].frame.minX + 1)
     }
 
     /// Move the ride map to look around, like Apple Maps (owner, 11/30): the chase camera lets
