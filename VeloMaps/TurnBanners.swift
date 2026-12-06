@@ -35,10 +35,15 @@ extension Trip {
     /// out at 45 mph and two miles at 65 mph and up, blending linearly between; in town a lead
     /// time (12 s for turns, min 80 m; 30 s for ramps, min 300 m), blending up to the 45 mph
     /// mile from 25 mph.
+    /// 800 ft.
+    static let cityTurnWindow = 243.84
+
     static func bannerWindow(for m: Maneuver, speed: Double) -> Double {
         let mile = 1609.34
         let mph = max(0, speed) * 2.23694
-        func town(_ v: Double) -> Double { m.sign != nil ? max(300, v * 30) : max(80, v * 12) }
+        // City turns: 800 ft out like Apple Maps (owner, 12/6: "pop up at 800"), or 12 s
+        // out if that's further; ramps 30 s, at least 300 m.
+        func town(_ v: Double) -> Double { m.sign != nil ? max(300, v * 30) : max(Self.cityTurnWindow, v * 12) }
         if mph >= 65 { return 2 * mile }
         if mph >= 45 { return (1 + (mph - 45) / 20) * mile }
         if mph > 25 {
@@ -107,7 +112,13 @@ struct TurnBannerLanes: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(walkDistance(trip.metresToManeuver))
                             .scaledFont(30, .bold, .rounded).monospacedDigit()
-                        Text(m.instruction).scaledFont(16, .semibold)
+                        // The street, big, like Apple Maps (the arrow says which way); the full
+                        // sentence when there's no street to name (owner, 12/6).
+                        if m.sign == nil, !m.street.isEmpty {
+                            Text(m.street).scaledFont(22, .semibold).lineLimit(2).minimumScaleFactor(0.8)
+                        } else {
+                            Text(m.instruction).scaledFont(16, .semibold)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
@@ -130,6 +141,23 @@ struct TurnBannerLanes: View {
                 }
             }
             .padding(14)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // "Then" the turn after, like Apple Maps' second row (owner, 12/6).
+                if let then = trip.thenManeuver {
+                    HStack(spacing: 14) {
+                        Image(systemName: then.icon).scaledFont(20, .semibold)
+                            .frame(width: 58)
+                        Text(then.street.isEmpty ? then.instruction : then.street)
+                            .scaledFont(17, .semibold).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Color.primary.opacity(0.75))
+                    .padding(.horizontal, 14).padding(.bottom, 12)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Then \(then.instruction)")
+                    .accessibilityIdentifier("then-turn")
+                }
+            }
             .readableGlass(in: .rect(cornerRadius: 30))
             .accessibilityElement(children: .combine)
             .accessibilityValue(trip.bannerClose ? "With lane guidance" : "")

@@ -133,6 +133,28 @@ final class HomeUITests: XCTestCase {
         add(card)
     }
 
+    /// The preview offers other ways to go (owner, 12/6): tapping one's time picks it, and the
+    /// old route becomes an alternative. Apple decides how many exist, so the test adapts.
+    func testPickingAnAlternateRoute() {
+        let app = launch()
+        let field = app.textFields["where-to"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Brooklyn Museum")
+        let result = app.buttons["search-result"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 20))
+        result.tap()
+        XCTAssertTrue(app.buttons["start-navigation"].waitForExistence(timeout: 25), "no route preview")
+        let alt = app.buttons["alternate-route"].firstMatch
+        guard alt.waitForExistence(timeout: 3) else { return }      // Apple found only one way
+        let count = app.buttons.matching(identifier: "alternate-route").count
+        let before = app.staticTexts["preview-time"].exists ? app.staticTexts["preview-time"].label : ""
+        alt.tap()
+        XCTAssertTrue(app.buttons["start-navigation"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "alternate-route").count, count, "the old route should become an alternative")
+        _ = before
+    }
+
     func testPlacesRowRoutesHome() {
         let app = launch(["-demoPlaces", "YES"])
         let home = app.buttons["place-home"]

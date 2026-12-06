@@ -286,6 +286,8 @@ struct HomeView: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var query = ""
     @State private var preview: Route?
+    /// The other ways to go, drawn light red with their times; tap one to pick it (owner, 12/6).
+    @State private var alternates: [Route] = []
     /// The destination's kind, hours, phone and website for the preview card (owner, 12/6).
     @State private var previewInfo: PlaceInfo?
     @State private var routing = false
@@ -313,6 +315,9 @@ struct HomeView: View {
     static let peekHeight: CGFloat = 46 + 2 * peekMargin
     static let peekMargin: CGFloat = 12
     static let peek = PresentationDetent.height(peekHeight)
+    /// The chosen route dark red, the others light red (owner, 12/6).
+    static let chosenRed = Color(red: 0.72, green: 0.06, blue: 0.10)
+    static let altRed = Color(red: 0.95, green: 0.50, blue: 0.52)
     static let half = PresentationDetent.fraction(0.45)
 
     init(model: AppModel) {
@@ -347,7 +352,23 @@ struct HomeView: View {
                     MapPolyline(coordinates: line).stroke(Color(uiColor: ClosureCheck.yellow), lineWidth: 5)
                 }
                 if let preview {
-                    MapPolyline(coordinates: preview.points).stroke(Color.tripRed(.light), lineWidth: 7)
+                    // Alternatives under the chosen route: light red, each with its time to tap.
+                    ForEach(Array(alternates.enumerated()), id: \.offset) { _, alt in
+                        MapPolyline(coordinates: alt.points).stroke(Self.altRed, lineWidth: 6)
+                        Annotation("", coordinate: alt.position(at: alt.length * 0.5).0) {
+                            Button { pick(alt) } label: {
+                                Text(TripTime.text(Int(((alt.duration ?? alt.length / alt.etaSpeed) / 60).rounded(.up))))
+                                    .scaledFont(13, .bold).foregroundStyle(.white)
+                                    .padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(Self.altRed, in: Capsule())
+                                    .overlay(Capsule().stroke(.white.opacity(0.9), lineWidth: 1.5))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Other route, \(TripTime.text(Int(((alt.duration ?? alt.length / alt.etaSpeed) / 60).rounded(.up))))")
+                            .accessibilityIdentifier("alternate-route")
+                        }
+                    }
+                    MapPolyline(coordinates: preview.points).stroke(Self.chosenRed, lineWidth: 7)
                     Marker(preview.destination, systemImage: previewInfo?.icon ?? "mappin",
                            coordinate: preview.points[preview.points.count - 1])
                         .tint(previewInfo?.tint ?? Color.tripRed(.light))
@@ -427,6 +448,7 @@ struct HomeView: View {
             guard on else { return }
             model.searchRequested = false
             preview = nil
+            alternates = []
             previewInfo = nil
             cancelSearch()
             searching = true
@@ -929,9 +951,26 @@ struct HomeView: View {
         withAnimation { detent = Self.half }
     }
 
+    /// An alternative picked: it becomes the dark red one, the old one an alternative. An Apple
+    /// route is matched onto our map then, for its signs and lanes.
+    private func pick(_ alt: Route) {
+        guard let current = preview else { return }
+        withAnimation(.snappy) {
+            alternates = alternates.filter { $0.points.first?.latitude != alt.points.first?.latitude || $0.length != alt.length } + [current]
+            preview = alt
+        }
+        guard alt.trafficAware, !alt.enriched, Router.serverEnabled else { return }
+        let name = alt.destination
+        Task {
+            guard let m = await Router.matched(alt, name: name), preview?.length == alt.length else { return }
+            preview = m
+        }
+    }
+
     private func closePreview() {
         withAnimation {
             preview = nil
+            alternates = []
             previewInfo = nil
             detent = Self.half
         }
@@ -980,17 +1019,21 @@ struct HomeView: View {
         do {
             let name = place.kind == .home ? "Home" : place.kind == .work ? "Work" : place.name
             // Leaves the way the car faces, parked or moving (StartDirection).
-            let route = try await Router.drive(from: fix, to: place.coordinate, name: name,
-                                               departure: model.startDirection.departure(at: fix))
+            let departure = model.startDirection.departure(at: fix)
+            let all = try await Router.routes(from: fix.coordinate, to: place.coordinate, name: name,
+                                              moving: departure.moving, facing: departure.facing)
+            guard let route = all.first else { throw Router.Failure(message: "No route found") }
+            let others = Router.alternatives(Array(all.dropFirst()), besides: route)
             // Warm the speed-limit cache while the rider looks at the preview.
             Task.detached(priority: .utility) { _ = await SpeedLimits.lookup(route) }
             category = nil
             withAnimation {
                 preview = route
+                alternates = others
                 previewInfo = info
                 detent = Self.half
             }
-            frame(route.points, detent: Self.half)
+            frame(route.points + others.flatMap(\.points), detent: Self.half)
             // A saved or recent place: look up what kind of place it is and its hours.
             if info == nil, place.kind == .recent || place.kind == .pinned {
                 let found = await PlaceDetailsLookup.info(name: place.name, at: place.coordinate)

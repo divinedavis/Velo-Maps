@@ -66,6 +66,7 @@ enum Router {
                     // drive: its signs and lanes, with Apple's traffic time.
                     same.duration = first.duration
                     same.trafficAware = true
+                    same.enriched = true
                     first = same
                 }
             }
@@ -74,6 +75,19 @@ enum Router {
         if !ours.isEmpty { return ours + apple }
         if !apple.isEmpty { return apple }       // nothing fits, nothing better: still a way there
         throw Failure(message: via.isEmpty ? "No route found" : "Couldn't add the stop")
+    }
+
+    /// Up to `max` other ways to go, for the route preview (owner, 12/6: "give users two alternate
+    /// routes"): each one clearly different from the chosen route and from each other (not
+    /// following the same streets both ways), fastest first.
+    static func alternatives(_ rest: [Route], besides chosen: Route, max: Int = 2) -> [Route] {
+        var picked: [Route] = []
+        for r in rest.sorted(by: { ($0.duration ?? .infinity) < ($1.duration ?? .infinity) }) {
+            let same = ([chosen] + picked).contains { FasterRoute.follows(r, $0, from: 0) && FasterRoute.follows($0, r, from: 0) }
+            if !same { picked.append(r) }
+            if picked.count == max { break }
+        }
+        return picked
     }
 
     /// Apple's route can be driven as is: no city closure or reported spot on it, and it starts
@@ -193,6 +207,7 @@ enum Router {
               var m = try? parseRoutes(data, destination: name).first,
               FasterRoute.follows(m, apple, from: 0), FasterRoute.follows(apple, m, from: 0) else { return nil }
         m.duration = apple.duration
+        m.enriched = true
         m.closures = apple.closures
         m.arrivalSide = apple.arrivalSide ?? m.arrivalSide
         m.trafficAware = apple.trafficAware

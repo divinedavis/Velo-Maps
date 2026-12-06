@@ -1,0 +1,3 @@
+The route preview now offers up to two other ways to go. The route you've picked is dark red and the others light red, each with its drive time. Tap a time to switch.
+
+The turn banner now looks like Apple Maps: the distance and the street name in large letters, with the turn arrow showing which way, and a second row showing the turn after it. In the city it fills in, and the voice speaks, 800 feet before each turn.

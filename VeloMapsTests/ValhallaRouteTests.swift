@@ -110,4 +110,15 @@ struct ValhallaRouteTests {
         #expect(Route.side(of: west, end: line) == "left")
         #expect(Route.side(of: line[9], end: line) == nil, "on the line: no side")
     }
+
+    /// Two other ways to go in the preview (owner, 12/6), never the chosen route again.
+    @Test func alternativesAreDifferentRoutesFastestFirst() throws {
+        let all = try Router.parseRoutes(data(), destination: "Broadway")
+        let chosen = all[0]
+        let alts = Router.alternatives(all, besides: chosen)
+        #expect(alts.count == 2, "the router gave two alternatives")
+        #expect(!alts.contains { $0.length == chosen.length && $0.points.count == chosen.points.count }, "the chosen route isn't offered again")
+        #expect((alts[0].duration ?? 0) <= (alts[1].duration ?? 0))
+        #expect(Router.alternatives(all, besides: chosen, max: 1).count == 1)
+    }
 }

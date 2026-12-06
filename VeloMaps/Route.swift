@@ -152,6 +152,9 @@ struct Route {
     /// `duration` includes today's traffic (Apple's directions). Our own router's times don't,
     /// so faster-route checks only compare traffic-aware times.
     var trafficAware = false
+    /// Matched onto our map (sign wording, exits, lanes) — an Apple route not yet matched is
+    /// matched when it's picked from the alternatives.
+    var enriched = false
     /// Live-traffic routes: New York City street closures near the trip that the route was
     /// planned around (CityClosure); drawn on the map, and checked ahead while driving.
     var closures: [CityClosure] = []

@@ -76,8 +76,9 @@ struct TurnBannerTimingTests {
 
     @Test func windowIsLeadTimeAtSpeedWithAMinimum() {
         let city = Route.m10.maneuvers[0], ramp = Route.hhDrive.maneuvers.first { $0.sign != nil }!
-        #expect(Trip.bannerWindow(for: city, speed: 9) == 108)    // 12 s × 9 m/s
-        #expect(Trip.bannerWindow(for: city, speed: 3) == 80)     // minimum
+        #expect(Trip.bannerWindow(for: city, speed: 9) == 243.84) // 800 ft in town (owner, 12/6)
+        #expect(Trip.bannerWindow(for: city, speed: 3) == 243.84)
+        #expect(Trip.bannerWindow(for: city, speed: 22) > 243.84)  // faster: 12 s out is further
         #expect(Trip.bannerWindow(for: ramp, speed: 9) == 300)    // highway minimum
         let mile = 1609.34
         #expect(abs(Trip.bannerWindow(for: city, speed: 45 / 2.23694) - mile) < 1)       // 45 mph: a mile
@@ -108,7 +109,7 @@ struct TurnBannerTimingTests {
     }
 
     @Test func fasterSpeedBringsTheLanesAndSignEarlier() {
-        #expect(!trip(["turnAhead": "200", "speed": "9"]).bannerClose)
-        #expect(trip(["turnAhead": "200", "speed": "20"]).bannerClose)
+        #expect(!trip(["turnAhead": "400", "speed": "9"]).bannerClose)
+        #expect(trip(["turnAhead": "400", "speed": "20"]).bannerClose)
     }
 }

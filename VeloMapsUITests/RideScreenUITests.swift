@@ -293,6 +293,8 @@ final class RideScreenUITests: XCTestCase {
             let banner = app.descendants(matching: .any)["turn-banner"]
             XCTAssertTrue(banner.waitForExistence(timeout: 3), "the coming turn should always show (\(why))")
             XCTAssertEqual((banner.value as? String) == "With lane guidance", close, why)
+            // Close to the turn: a "then" row with the turn after it, like Apple Maps (12/6).
+            XCTAssertEqual(banner.label.contains("Then "), close, "then row: \(why)")
             app.terminate()
         }
     }

@@ -227,6 +227,13 @@ final class Trip: ObservableObject {
         publish(force: true)
     }
 
+    /// The turn after the next one, for the banner's "then" row: shown once the next turn is
+    /// close, like Apple Maps (owner, 12/6).
+    var thenManeuver: Maneuver? {
+        guard bannerClose, let next = bannerManeuver else { return nil }
+        return route.maneuvers.first { $0.at > next.at + 1 }
+    }
+
     /// The turns still ahead of the vehicle, nearest first (the arrival is the last one).
     var comingTurns: [Maneuver] { route.maneuvers.filter { $0.at > distance + 5 } }
 
