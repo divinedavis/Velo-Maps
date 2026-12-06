@@ -18,8 +18,14 @@ struct CurrentRoadLabel: View {
                 default: pill(road)
                 }
             }
+            .contentShape(Capsule())
+            // Tap: the rest of the trip on the map (owner, 12/6); Recenter comes back.
+            .onTapGesture { withAnimation(.snappy) { trip.showOverview() } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Now on \(road.name)")
+            .accessibilityHint("Shows the rest of the trip on the map")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { trip.showOverview() }
             .accessibilityIdentifier("current-road")
             .animation(.snappy, value: road.name)
         }

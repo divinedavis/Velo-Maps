@@ -188,6 +188,7 @@ struct TransitMapView: UIViewRepresentable {
             if cardTop != lastCardTop { settledFrames = 0; lastCardTop = cardTop }
             if trip.followsVehicle != following { followChanged(at: link.timestamp) }
             if trip.previewTurn?.id != shownPreview { previewChanged() }
+            if trip.overview != showingOverview { overviewChanged() }
             if trip.paused && settledFrames > 30 { return }   // nothing moving: let the map idle
             trip.advance(by: dt)
             placeCamera(dt: dt, moveCamera: following && link.timestamp >= returningUntil)
@@ -205,6 +206,24 @@ struct TransitMapView: UIViewRepresentable {
 
         /// The turn the camera is looking at (trip.previewTurn), nil when it is not looking ahead.
         private var shownPreview: Int?
+        private var showingOverview = false
+
+        /// The street pill was tapped: the rest of the route, flat and north-up, in the part of
+        /// the map between the turn banner and the card (owner, 12/6).
+        private func overviewChanged() {
+            showingOverview = trip.overview
+            guard trip.overview, let map else { return }
+            settledFrames = 0
+            let rest = trip.route.points(from: trip.distance, metres: trip.route.length)
+            guard rest.count >= 2 else { return }
+            let rect = MKPolyline(coordinates: rest, count: rest.count).boundingMapRect
+            let flat = map.camera.copy() as! MKMapCamera
+            flat.pitch = 0
+            flat.heading = 0
+            map.camera = flat
+            let bottom = cardTop > 0 ? max(80, map.bounds.height - cardTop + 40) : 260
+            map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 200, left: 40, bottom: bottom, right: 70), animated: true)
+        }
 
         /// A sideways swipe on the card (owner, 12/2): glide to the corner of the coming turn,
         /// seen the way the driver will arrive at it. The corner sits a little above the middle

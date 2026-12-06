@@ -63,4 +63,36 @@ struct ValhallaRouteTests {
         #expect(zip(shape, shape.dropFirst()).allSatisfy { $0.distance(to: $1) <= 151 })
         #expect(shape.count > 10)
     }
+
+    /// The lanes are the real ones at each turn (owner, 12/6): the banner shows each lane's
+    /// painted arrow, lit only where it leads; the map draws only lanes that lead there.
+    @Test func lanesComeFromTheRouterAndOnlyUsableOnesAreDrawn() throws {
+        let r = try #require(Router.parseRoutes(data(), destination: "Broadway").first)
+        let onto = try #require(r.maneuvers.first { $0.lanes != nil && $0.sign?.kind == .entrance })
+        let lanes = r.lanes(for: onto)
+        #expect(lanes.count == 2)
+        #expect(lanes.map(\.active) == [false, true], "only the right lane leads onto the parkway")
+        #expect(lanes[1].icon.contains("right"))
+        // On the map: one faint line per usable lane near each turn with lane data, none elsewhere.
+        let usable = r.maneuvers.compactMap(\.lanes).map { $0.filter(\.valid).count }.reduce(0, +)
+        #expect(r.lanePaths().count == usable)
+        #expect(usable < r.maneuvers.compactMap(\.lanes).map(\.count).reduce(0, +), "lanes that don't lead there are left out")
+    }
+
+    @Test func oneWayLanesStraddleTheMiddleLineTwoWayLanesSitRightOfIt() {
+        #expect(Route.laneOffset(0, of: 2, twoWay: true) > 0)
+        #expect(Route.laneOffset(0, of: 2, twoWay: false) < 0, "a one-way road's left lane is left of its middle")
+        #expect(abs(Route.laneOffset(1, of: 3, twoWay: false)) < 0.001, "the middle lane of three sits on the line")
+        let hints = [LaneHint(valid: true, indications: ["left"]), LaneHint(valid: true, indications: ["left", "straight"]),
+                     LaneHint(valid: false, indications: ["straight"])]
+        #expect(Route.laneToUse(hints, turn: "arrow.turn.up.left") == 0)
+        #expect(Route.laneToUse(hints, turn: "arrow.turn.up.right") == 1)
+        #expect(Route.laneToUse([LaneHint(valid: false, indications: [])], turn: "arrow.up") == nil)
+    }
+
+    @Test func junctionsTellOneWayFromTwoWay() {
+        #expect(OSRMIntersection(bearings: [0, 180], entry: [true, true], in: 1).cameFromTwoWay == true)
+        #expect(OSRMIntersection(bearings: [0, 180], entry: [true, false], in: 1).cameFromTwoWay == false)
+        #expect(OSRMIntersection(bearings: [0], entry: [true]).cameFromTwoWay == nil)
+    }
 }

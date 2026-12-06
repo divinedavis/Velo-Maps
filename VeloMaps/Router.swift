@@ -275,15 +275,27 @@ enum Router {
                 let laneCounts = (s.intersections ?? []).dropFirst().compactMap { $0.lanes?.count }
                     + ((i + 1 < steps.count) ? [steps[i + 1].intersections?.first?.lanes?.count].compactMap { $0 } : [])
                 let lanes = laneCounts.max() ?? (motorway ? 2 : 1)
+                // One-way or two-way from the router's own junction data (can the road be driven
+                // back the way we came?), so a one-way avenue's lanes sit across the street, not
+                // on the sidewalk (owner, 12/6: 9th Avenue); the old guess is the fallback.
+                let seen = (s.intersections ?? []).dropFirst().compactMap(\.cameFromTwoWay)
+                    + ((i + 1 < steps.count) ? [steps[i + 1].intersections?.first?.cameFromTwoWay].compactMap { $0 } : [])
+                let twoWay = seen.isEmpty ? !(motorway || ramp) : seen.filter { $0 }.count * 2 >= seen.count
                 roads.append(RoadSpec(coordinate: loc, name: label, ref: s.ref?.components(separatedBy: ";").first,
-                                      lanes: lanes, twoWay: !(motorway || ramp)))
+                                      lanes: lanes, twoWay: twoWay))
                 if s.distance > longest.1, !street.isEmpty { longest = (street, s.distance) }
             }
             // Maneuver for the turn banner and voice. A bend in the street you're already on is
             // not a choice: our router calls Dyer Avenue's curve "continue, slight left", and it
             // was announced as "Keep left" with the left lane lit (owner, 12/6).
             if isBend(type: type, modifier: mod, street: street, previous: i > 0 ? steps[i - 1] : nil) { continue }
-            guard let spec = turnSpec(type: type, modifier: mod, street: street, step: s, at: loc) else { continue }
+            guard var spec = turnSpec(type: type, modifier: mod, street: street, step: s, at: loc) else { continue }
+            // The real lanes at the turn (left to right) and whether the road into it is two-way.
+            let junction = s.intersections?.first
+            if let lanes = junction?.lanes, lanes.count >= 2 {
+                spec.lanes = lanes.map { LaneHint(valid: $0.valid, indications: $0.indications ?? []) }
+            }
+            spec.twoWayBefore = junction?.cameFromTwoWay
             turns.append(spec)
         }
         var route = Route(line: "Drive", destination: destination, kind: .drive, via: longest.0.isEmpty ? nil : longest.0,
@@ -481,5 +493,19 @@ struct OSRMManeuver: Decodable {
 struct OSRMIntersection: Decodable {
     let classes: [String]?
     let lanes: [OSRMLane]?
+    let bearings: [Int]?
+    let entry: [Bool]?
+    let `in`: Int?
+    init(classes: [String]? = nil, lanes: [OSRMLane]? = nil, bearings: [Int]? = nil, entry: [Bool]? = nil, in: Int? = nil) {
+        self.classes = classes; self.lanes = lanes; self.bearings = bearings; self.entry = entry; self.in = `in`
+    }
+    /// The road arriving here can be driven back the other way: it's two-way. nil = can't tell.
+    var cameFromTwoWay: Bool? {
+        guard let i = self.in, let entry, i < entry.count else { return nil }
+        return entry[i]
+    }
 }
-struct OSRMLane: Decodable { let valid: Bool }
+struct OSRMLane: Decodable {
+    let valid: Bool
+    let indications: [String]?
+}

@@ -59,7 +59,19 @@ final class Trip: ObservableObject {
     /// around (the vehicle keeps driving) until they tap Recenter, like Apple Maps (owner, 11/30).
     @Published var followsVehicle = true {
         // Back behind the vehicle (Recenter, Back to drive, the turn went by): no longer looking ahead.
-        didSet { if followsVehicle, previewTurn != nil { previewTurn = nil } }
+        didSet {
+            if followsVehicle, previewTurn != nil { previewTurn = nil }
+            if followsVehicle, overview { overview = false }
+        }
+    }
+    /// The rest of the trip on the map at once (owner, 12/6: tap the street pill). Recenter or
+    /// Back to drive returns to the chase camera.
+    @Published private(set) var overview = false
+
+    func showOverview() {
+        if previewTurn != nil { previewTurn = nil }
+        followsVehicle = false
+        overview = true
     }
     /// Looking ahead (owner, 12/2): a sideways swipe on the card moves the map to the corner
     /// of a coming turn, and the next swipe to the one after. nil = watching the drive.

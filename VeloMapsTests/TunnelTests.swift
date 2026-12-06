@@ -31,7 +31,9 @@ struct TunnelTests {
         trip.update(fix: fix(r, at: 300, speed: 10, time: t0))
         for i in 1...600 { trip.advance(by: 0.1, now: t0.addingTimeInterval(Double(i) * 0.1)) }
         // 3 s at full speed then slowing to a stop by 20 s: at most ~115 m on, not 600.
-        #expect(trip.distance < 300 + 10 * (3 + 17.0 / 2) + 5, "the car ran \(trip.distance - 300) m in a minute with no GPS")
+        let limit: Double = 300 + 10 * 11.5 + 5          // 3 s full speed + 17 s fading to 0
+        let ran = trip.distance - 300
+        #expect(trip.distance < limit, "the car ran \(ran) m in a minute with no GPS")
     }
 
     @Test func theFirstFixAfterATunnelIsTakenEvenBehindTheGuess() throws {
@@ -45,8 +47,11 @@ struct TunnelTests {
         // Out of the tunnel: the real spot is only 20 m on (slow traffic inside).
         for k in 0..<3 { trip.update(fix: fix(r, at: 320 + Double(k) * 5, speed: 5, time: t0.addingTimeInterval(21 + Double(k)))) }
         #expect(!trip.offRoute, "a fix behind the guess must not read as leaving the route")
-        for i in 1...60 { trip.advance(by: 0.1, now: t0.addingTimeInterval(23 + Double(i) * 0.1)) }
-        #expect(abs(trip.distance - 330) < 25, "the car should be back near the real spot, at \(trip.distance)")
+        for i in 1...20 { trip.advance(by: 0.1, now: t0.addingTimeInterval(23 + Double(i) * 0.1)) }
+        // Back near the real spot (330 m, +5 m/s for 2 s), well behind where the guess had run.
+        let now = trip.distance
+        #expect(now < guess - 10, "still at the guess: \(now) vs \(guess)")
+        #expect(abs(now - 340) < 20, "the car should be back near the real spot, at \(now)")
     }
 
     @Test func vagueFixesInATunnelAreIgnored() throws {

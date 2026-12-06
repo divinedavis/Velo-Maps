@@ -46,7 +46,8 @@ struct RouteBuildSpeedTests {
             #expect(path[i].distance(to: route.lanePosition(at: d)) < 0.01)
         }
         let hh = Route.hhDrive
-        #expect(!hh.lanePaths().isEmpty)
+        // The scripted demo drive has no real lane data: no guessed lanes (owner, 12/6).
+        #expect(hh.lanePaths().isEmpty)
         #expect(hh.lanePath().count == Int(hh.length / Route.laneSpacing) + 1)
     }
 }

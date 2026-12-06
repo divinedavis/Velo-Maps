@@ -65,6 +65,23 @@ final class RideScreenUITests: XCTestCase {
         waitForExpectations(timeout: 3)
     }
 
+    /// Tapping the street pill shows the rest of the trip on the map (owner, 12/6); Recenter
+    /// goes back behind the vehicle.
+    func testTappingTheStreetPillShowsTheRestOfTheTrip() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo", "drive", "-paused", "YES"]
+        app.launch()
+        let pill = app.descendants(matching: .any)["current-road"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10), "no street pill")
+        let recenter = app.buttons["recenter"]
+        XCTAssertFalse(recenter.exists)
+        pill.tap()
+        XCTAssertTrue(recenter.waitForExistence(timeout: 3), "the overview should offer a way back")
+        recenter.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: recenter)
+        waitForExpectations(timeout: 3)
+    }
+
     /// End ride takes two taps (owner, 12/6): the first asks "Tap again to end", the second
     /// ends the ride. Left alone, the question goes away and the ride carries on.
     func testEndRideTakesTwoTaps() {

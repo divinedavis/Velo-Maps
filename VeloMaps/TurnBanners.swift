@@ -8,6 +8,8 @@ struct Maneuver: Identifiable {
     let verb: String        // "Turn left onto"
     let street: String      // "W 96 St"
     var sign: HighwaySign? = nil
+    var lanes: [LaneHint]? = nil
+    var twoWayBefore: Bool? = nil
     var instruction: String {
         sign?.instruction ?? [verb, street].filter { !$0.isEmpty }.joined(separator: " ")
     }

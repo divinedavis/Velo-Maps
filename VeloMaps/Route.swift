@@ -18,6 +18,17 @@ struct TurnSpec {
     let verb: String
     let street: String
     var sign: HighwaySign? = nil
+    /// The real lanes at this turn, left to right, from our router (nil = not known).
+    var lanes: [LaneHint]? = nil
+    /// Whether the road leading to the turn is two-way (lanes right of its middle line) or
+    /// one-way (lanes either side of it); nil = not known.
+    var twoWayBefore: Bool? = nil
+}
+
+/// One lane at a turn: its painted arrows and whether it leads where the route goes.
+struct LaneHint: Equatable {
+    let valid: Bool
+    let indications: [String]
 }
 
 enum RouteKind { case bus, drive }
@@ -252,19 +263,23 @@ struct Route {
         for i in 0..<n {
             let d = Double(i) * Route.laneSpacing
             let r = road(at: d) ?? roads[0]
-            let fwd = max(1, r.lanes)
+            var fwd = max(1, r.lanes)
+            var twoWay = r.twoWay
             var k: Int = kind == .bus ? fwd - 1 : (r.twoWay ? fwd - 1 : fwd / 2)
             while mi < ms.count, ms[mi].at <= d { mi += 1 }
             if mi < ms.count {
                 let next = ms[mi]
-                let window: Double = next.sign != nil ? 600 : 150
-                if next.at - d <= window {
-                    if next.icon.contains("left") { k = 0 }
+                if next.at - d <= Route.laneWindow(next) {
+                    if let hints = next.lanes, let lane = Route.laneToUse(hints, turn: next.icon) {
+                        // The real lanes at the turn: be in one that leads there.
+                        fwd = hints.count
+                        twoWay = next.twoWayBefore ?? r.twoWay
+                        k = lane
+                    } else if next.icon.contains("left") { k = 0 }
                     else if next.icon.contains("right") || next.sign != nil { k = fwd - 1 }
                 }
             }
-            let w = Route.laneWidth
-            desired[i] = r.twoWay ? (Double(k) + 0.5) * w : (Double(k) + 0.5 - Double(fwd) / 2) * w
+            desired[i] = Route.laneOffset(k, of: fwd, twoWay: twoWay)
         }
         // Lane changes take ~40 m: a trailing moving average turns steps into S-curves.
         // The window starts full of the first lane, so the start doesn't swing.
@@ -304,27 +319,46 @@ struct Route {
         }
     }
 
-    func lanePaths(allLanesUpTo maxLanes: Int = 4) -> [[CLLocationCoordinate2D]] {
-        guard !roads.isEmpty else { return [] }
-        // The road under each sample, looked up once and shared by every lane.
-        let under = sampleCentres.indices.map { road(at: Double($0) * Route.laneSpacing) ?? roads[0] }
+    /// The other lanes you could be in, drawn faintly beside yours: only where the router gave
+    /// the real lanes at a coming turn, only the ones that lead where the route goes, and placed
+    /// for a one-way or two-way road (owner, 12/6: "the white lines should only be lanes you
+    /// can actually use" — they used to be guessed, all the way along, and on 9th Avenue they
+    /// ran over the sidewalk).
+    func lanePaths(allLanesUpTo maxLanes: Int = 6) -> [[CLLocationCoordinate2D]] {
+        guard !roads.isEmpty, !sampleCentres.isEmpty else { return [] }
         var paths: [[CLLocationCoordinate2D]] = []
-        for k in 0..<maxLanes {
-            var current: [CLLocationCoordinate2D] = []
-            for i in sampleCentres.indices {
-                let r = under[i]
-                if k < max(1, r.lanes) {
-                    let off = r.twoWay ? (Double(k) + 0.5) * Route.laneWidth
-                                       : (Double(k) + 0.5 - Double(max(1, r.lanes)) / 2) * Route.laneWidth
-                    current.append(sampleCentres[i].offset(by: off, bearing: sampleRight[i]))
-                } else if current.count > 1 {
-                    paths.append(current); current = []
-                } else { current = [] }
+        for m in maneuvers {
+            guard let hints = m.lanes, hints.count >= 2, hints.count <= maxLanes, hints.contains(where: \.valid) else { continue }
+            let i0 = max(0, Int((m.at - Route.laneWindow(m)) / Route.laneSpacing))
+            let i1 = min(sampleCentres.count - 1, Int(m.at / Route.laneSpacing))
+            guard i1 > i0 else { continue }
+            let twoWay = m.twoWayBefore ?? (road(at: m.at - 1)?.twoWay ?? true)
+            for (k, h) in hints.enumerated() where h.valid {
+                let off = Route.laneOffset(k, of: hints.count, twoWay: twoWay)
+                paths.append((i0...i1).map { sampleCentres[$0].offset(by: off, bearing: sampleRight[$0]) })
             }
-            if current.count > 1 { paths.append(current) }
         }
         return paths
     }
+
+    /// How far before a turn its lanes matter: 600 m before a signed highway exit, else 150 m.
+    static func laneWindow(_ m: Maneuver) -> Double { m.sign != nil ? 600 : 150 }
+
+    /// Metres right of the road's middle line to the middle of lane `k` (0 = leftmost) of `n`:
+    /// a two-way road's lanes start at its middle; a one-way road's straddle it.
+    static func laneOffset(_ k: Int, of n: Int, twoWay: Bool) -> Double {
+        twoWay ? (Double(k) + 0.5) * laneWidth : (Double(k) + 0.5 - Double(n) / 2) * laneWidth
+    }
+
+    /// Which of the real lanes to drive in for a turn: of those that lead there, the one on the
+    /// turn's side (leftmost for a left, rightmost for a right), else the first.
+    static func laneToUse(_ hints: [LaneHint], turn: String) -> Int? {
+        let ok = hints.indices.filter { hints[$0].valid }
+        guard !ok.isEmpty else { return nil }
+        if turn.contains("right") { return ok.last }
+        return ok.first
+    }
+
 
     /// The line from `distance` for the next `metres` (where the car is going next).
     func points(from distance: CLLocationDistance, metres: CLLocationDistance) -> [CLLocationCoordinate2D] {
@@ -366,10 +400,13 @@ struct Route {
 
     private func computeManeuvers() -> [Maneuver] {
         var out: [Maneuver] = turns.enumerated().map { i, t in
-            Maneuver(id: i, at: distanceAlong(nearest: t.coordinate), icon: t.icon, verb: t.verb, street: t.street, sign: t.sign)
+            Maneuver(id: i, at: distanceAlong(nearest: t.coordinate), icon: t.icon, verb: t.verb, street: t.street, sign: t.sign,
+                     lanes: t.lanes, twoWayBefore: t.twoWayBefore)
         }
         out.sort { $0.at < $1.at }
-        out = out.enumerated().map { i, m in Maneuver(id: i, at: m.at, icon: m.icon, verb: m.verb, street: m.street, sign: m.sign) }
+        out = out.enumerated().map { i, m in
+            Maneuver(id: i, at: m.at, icon: m.icon, verb: m.verb, street: m.street, sign: m.sign, lanes: m.lanes, twoWayBefore: m.twoWayBefore)
+        }
         out.append(Maneuver(id: out.count, at: length, icon: "mappin.circle.fill", verb: "Arrive at", street: destination))
         return out
     }
@@ -413,6 +450,13 @@ struct Route {
     /// Lane arrows for a plain turn (illustrative: left/right lane highlighted). Ramps show
     /// their highway sign instead, so no lanes are guessed for them.
     func lanes(for m: Maneuver) -> [Lane] {
+        // The real lanes when the router gave them (owner, 12/6: "only lanes you can actually
+        // use"): each lane's painted arrow, lit if it leads where the route goes.
+        if let hints = m.lanes, hints.contains(where: \.valid) {
+            return hints.enumerated().map { i, h in
+                Lane(id: i, icon: Route.laneIcon(h, turn: m.icon), active: h.valid)
+            }
+        }
         if m.icon.contains("left") {
             return [Lane(id: 0, icon: m.icon, active: true), Lane(id: 1, icon: "arrow.up", active: false), Lane(id: 2, icon: "arrow.up", active: false)]
         }
@@ -421,6 +465,24 @@ struct Route {
         }
         return [Lane(id: 0, icon: "arrow.up", active: true)]
     }
+
+    /// A lane's arrow: the one matching the turn if it allows it, else its first painted one.
+    static func laneIcon(_ h: LaneHint, turn: String) -> String {
+        func icon(_ ind: String) -> String {
+            switch ind {
+            case "left", "sharp left": "arrow.turn.up.left"
+            case "slight left": "arrow.up.left"
+            case "right", "sharp right": "arrow.turn.up.right"
+            case "slight right": "arrow.up.right"
+            case "uturn": "arrow.uturn.down"
+            default: "arrow.up"
+            }
+        }
+        let icons = h.indications.map(icon)
+        if h.valid, icons.contains(turn) { return turn }
+        return icons.first ?? "arrow.up"
+    }
+
 
     /// The road under the vehicle at `distance` metres along the line.
     func road(at distance: CLLocationDistance) -> RoadSpec? {

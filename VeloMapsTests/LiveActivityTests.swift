@@ -186,6 +186,7 @@ struct IslandAlertTests {
         #expect(!NavActivityController.shouldAlert(metres: 60, maneuverID: 3, arrived: false, alerted: 3), "once per turn")
         #expect(NavActivityController.shouldAlert(metres: 140, maneuverID: 4, arrived: false, alerted: 3), "the next turn gets its own")
         #expect(!NavActivityController.shouldAlert(metres: 10, maneuverID: 4, arrived: true, alerted: 3))
-        #expect(abs(NavActivityController.alertMetres * 3.28084 - 500) < 1)
+        let feet: Double = NavActivityController.alertMetres * 3.28084
+        #expect(abs(feet - 500) < 1)
     }
 }

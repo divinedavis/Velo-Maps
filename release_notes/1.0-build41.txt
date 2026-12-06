@@ -17,3 +17,7 @@ Your next turn is now always on screen, even when it's far off or you're stopped
 The trip card now has two pills at the bottom: your arrival time, and End ride.
 
 When Velo is in the background, the Dynamic Island now opens up by itself 500 feet before each turn, so you can glance at it without unlocking.
+
+Tap the street name under your car to see the rest of your trip on the map. Tap the blue arrow to go back to following your car.
+
+Lane guidance now uses the real lanes at each turn. The banner shows each lane's actual arrow and lights the ones that lead where you're going, and on the map the faint white lines only mark lanes you can use for the turn, placed correctly on one-way streets instead of over the sidewalk.
