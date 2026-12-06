@@ -95,4 +95,19 @@ struct ValhallaRouteTests {
         #expect(OSRMIntersection(bearings: [0, 180], entry: [true, false], in: 1).cameFromTwoWay == false)
         #expect(OSRMIntersection(bearings: [0], entry: [true]).cameFromTwoWay == nil)
     }
+
+    /// The arrival says which side the place is on (owner, 12/6).
+    @Test func arrivalSaysWhichSide() throws {
+        let r = try #require(Router.parseRoutes(data(), destination: "Broadway").first)
+        #expect(r.arrivalSide == "left", "the router said arrive left")
+        #expect(r.maneuvers.last?.instruction == "Arrive at Broadway on the left")
+        #expect(r.lanes(for: try #require(r.maneuvers.last)).isEmpty, "no lane arrows when arriving")
+        // From the line alone (Apple's routes): driving north, a place to the east is on the right.
+        let line = (0..<10).map { CLLocationCoordinate2D(latitude: 40.74 + Double($0) * 0.0001, longitude: -73.99) }
+        let east = CLLocationCoordinate2D(latitude: 40.7409, longitude: -73.9898)
+        let west = CLLocationCoordinate2D(latitude: 40.7409, longitude: -73.9902)
+        #expect(Route.side(of: east, end: line) == "right")
+        #expect(Route.side(of: west, end: line) == "left")
+        #expect(Route.side(of: line[9], end: line) == nil, "on the line: no side")
+    }
 }

@@ -128,6 +128,27 @@ struct Route {
     private var sampleRight: [CLLocationDirection] = []
     /// Expected travel time for the whole route (seconds), from the router; nil = estimate.
     var duration: Double?
+    /// Which side of the street the destination is on at the end ("left"/"right"; nil = not
+    /// known). The arrival says it (owner, 12/6: "tell me if Buck Mason is on the left or right").
+    var arrivalSide: String? { didSet { if arrivalSide != oldValue { maneuverList = computeManeuvers() } } }
+
+    /// The side of the road `place` is on, for a line ending at `points.last` (the last ~25 m
+    /// give the direction of travel). nil when it's right on the line or straight ahead.
+    static func side(of place: CLLocationCoordinate2D, end points: [CLLocationCoordinate2D]) -> String? {
+        guard let end = points.last, points.count >= 2 else { return nil }
+        var i = points.count - 2
+        while i > 0, points[i].distance(to: end) < 25 { i -= 1 }
+        let a = points[i]
+        let mx = 111_320 * cos(end.latitude * .pi / 180), my = 110_540.0
+        let dx = (end.longitude - a.longitude) * mx, dy = (end.latitude - a.latitude) * my
+        let px = (place.longitude - end.longitude) * mx, py = (place.latitude - end.latitude) * my
+        guard (px * px + py * py).squareRoot() >= 4 else { return nil }
+        let cross = dx * py - dy * px            // > 0: the place is to the left of travel
+        let along = (dx * px + dy * py) / max(1, (dx * dx + dy * dy).squareRoot())
+        if abs(cross) / max(1, (dx * dx + dy * dy).squareRoot()) < abs(along) * 0.3 { return nil }
+        return cross > 0 ? "left" : "right"
+    }
+
     /// `duration` includes today's traffic (Apple's directions). Our own router's times don't,
     /// so faster-route checks only compare traffic-aware times.
     var trafficAware = false
@@ -407,7 +428,9 @@ struct Route {
         out = out.enumerated().map { i, m in
             Maneuver(id: i, at: m.at, icon: m.icon, verb: m.verb, street: m.street, sign: m.sign, lanes: m.lanes, twoWayBefore: m.twoWayBefore)
         }
-        out.append(Maneuver(id: out.count, at: length, icon: "mappin.circle.fill", verb: "Arrive at", street: destination))
+        // "Arrive at Buck Mason on the right" when the side is known.
+        let side = arrivalSide.map { " on the \($0)" } ?? ""
+        out.append(Maneuver(id: out.count, at: length, icon: "mappin.circle.fill", verb: "Arrive at", street: destination + side))
         return out
     }
 
@@ -450,6 +473,7 @@ struct Route {
     /// Lane arrows for a plain turn (illustrative: left/right lane highlighted). Ramps show
     /// their highway sign instead, so no lanes are guessed for them.
     func lanes(for m: Maneuver) -> [Lane] {
+        if m.icon.hasPrefix("mappin") { return [] }      // arriving: no lanes to pick
         // The real lanes when the router gave them (owner, 12/6: "only lanes you can actually
         // use"): each lane's painted arrow, lit if it leads where the route goes.
         if let hints = m.lanes, hints.contains(where: \.valid) {

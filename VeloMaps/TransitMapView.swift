@@ -81,6 +81,11 @@ struct TransitMapView: UIViewRepresentable {
             guard let map, trip.route.length != drawnRouteLength else { return }
             drawnRouteLength = trip.route.length
             map.removeOverlays(map.overlays)
+            // The pin at the end of the line, with the place's icon (owner, 12/6).
+            map.removeAnnotations(map.annotations.filter { $0 is DestinationAnnotation })
+            if trip.route.kind == .drive, let end = trip.route.points.last {
+                map.addAnnotation(DestinationAnnotation(coordinate: end, title: trip.route.destination))
+            }
             let route = trip.route
             let style = trip.laneStyle
             let pts = style == 0 ? route.points : route.lanePath()
@@ -379,6 +384,20 @@ struct TransitMapView: UIViewRepresentable {
                 v.canShowCallout = false
                 return v
             }
+            if annotation is DestinationAnnotation {
+                let v = mapView.dequeueReusableAnnotationView(withIdentifier: "destination") as? MKMarkerAnnotationView
+                    ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: "destination")
+                v.annotation = annotation
+                v.markerTintColor = trip.destinationTint
+                v.glyphImage = UIImage(systemName: trip.destinationIcon)
+                v.titleVisibility = .hidden
+                v.displayPriority = .required
+                v.collisionMode = .none
+                v.zPriority = .defaultSelected
+                v.canShowCallout = false
+                v.accessibilityLabel = "Destination, \(trip.route.destination)"
+                return v
+            }
             guard annotation is BusAnnotation else { return nil }
             let v = mapView.dequeueReusableAnnotationView(withIdentifier: "bus")
                 ?? MKAnnotationView(annotation: annotation, reuseIdentifier: "bus")
@@ -399,6 +418,13 @@ final class LaneDash: MKPolyline {}
 final class LaneFaint: MKPolyline {}
 final class ClosureLine: MKPolyline {}
 final class ClosureFill: MKPolyline {}
+
+/// The trip's destination, at the end of the route line.
+final class DestinationAnnotation: NSObject, MKAnnotation {
+    let coordinate: CLLocationCoordinate2D
+    let title: String?
+    init(coordinate: CLLocationCoordinate2D, title: String) { self.coordinate = coordinate; self.title = title }
+}
 
 final class BusAnnotation: NSObject, MKAnnotation {
     @objc dynamic var coordinate = CLLocationCoordinate2D()

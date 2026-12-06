@@ -113,7 +113,7 @@ struct TurnBannerLanes: View {
                 }
                 // The green sign and lanes once the turn is close (its timing window); before
                 // that the banner is just the turn and how far it is (owner, 12/6).
-                if !trip.bannerClose {
+                if !trip.bannerClose || trip.route.lanes(for: m).isEmpty && m.sign == nil {
                 } else if let sign = m.sign {
                     HighwaySignView(sign: sign, style: trip.signStyle, left: m.icon.contains("left"))
                 } else {

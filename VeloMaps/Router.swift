@@ -194,6 +194,7 @@ enum Router {
               FasterRoute.follows(m, apple, from: 0), FasterRoute.follows(apple, m, from: 0) else { return nil }
         m.duration = apple.duration
         m.closures = apple.closures
+        m.arrivalSide = apple.arrivalSide ?? m.arrivalSide
         m.trafficAware = apple.trafficAware
         return m
     }
@@ -303,6 +304,11 @@ enum Router {
                                   Stop(id: 1, name: destination, coordinate: points[points.count - 1])],
                           turns: turns, roads: roads, points: points)
         route.duration = r.duration
+        // Our router says which side the destination is on ("arrive", modifier left/right).
+        if let arrive = steps.last, arrive.maneuver.type == "arrive",
+           let m = arrive.maneuver.modifier, m.contains("left") || m.contains("right") {
+            route.arrivalSide = m.contains("left") ? "left" : "right"
+        }
         return route
     }
 
@@ -411,6 +417,7 @@ enum Router {
         req.requestsAlternateRoutes = true
         let routes = try await MKDirections(request: req).calculate().routes
             .prefix(3).compactMap { apple($0, name: name) }
+            .map { r -> Route in var r = r; r.arrivalSide = Route.side(of: to, end: r.points); return r }
             .sorted { ($0.duration ?? .infinity) < ($1.duration ?? .infinity) }
         guard !routes.isEmpty else { throw Failure(message: "No route found") }
         return routes

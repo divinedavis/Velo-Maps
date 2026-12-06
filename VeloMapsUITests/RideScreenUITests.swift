@@ -65,6 +65,17 @@ final class RideScreenUITests: XCTestCase {
         waitForExpectations(timeout: 3)
     }
 
+    /// A pin marks the end of the route line (owner, 12/6: "at the end of the trip line there
+    /// should be a symbol").
+    func testTheRouteEndsAtADestinationPin() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-demo", "drive", "-paused", "YES", "-progress", "0.9"]
+        app.launch()
+        XCTAssertTrue(app.buttons["end-ride"].waitForExistence(timeout: 10))
+        let pin = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Destination, '")).firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 5), "no destination pin at the end of the line")
+    }
+
     /// Tapping the street pill shows the rest of the trip on the map (owner, 12/6); Recenter
     /// goes back behind the vehicle.
     func testTappingTheStreetPillShowsTheRestOfTheTrip() {

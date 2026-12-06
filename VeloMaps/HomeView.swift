@@ -98,9 +98,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func start(_ route: Route) {
+    func start(_ route: Route, icon: String? = nil, tint: UIColor? = nil) {
         location.setNavigating(true)
         let trip = Trip(route: route, live: true)
+        if let icon { trip.destinationIcon = icon }
+        if let tint { trip.destinationTint = tint }
         self.trip = trip
         lastFasterCheck = Date()
         fasterSwitches = 0
@@ -842,7 +844,7 @@ struct HomeView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("cancel-preview")
-                Button { model.start(r) } label: {
+                Button { model.start(r, icon: previewInfo?.icon, tint: previewInfo.map { UIColor($0.tint) }) } label: {
                     Text("Start").scaledFont(17, .bold).foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Color.tripRed(.light), in: Capsule())

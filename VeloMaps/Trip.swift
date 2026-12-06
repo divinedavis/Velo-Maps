@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import CoreLocation
 
 /// A Police / Accident / Road closed report dropped on the map: yours, or another rider's
@@ -64,6 +65,11 @@ final class Trip: ObservableObject {
             if followsVehicle, overview { overview = false }
         }
     }
+    /// The pin at the end of the line (owner, 12/6: "at the end of the trip line there should
+    /// be a symbol"): the place's kind of icon when the trip started from a place card.
+    var destinationIcon = "mappin"
+    var destinationTint: UIColor = UIColor(red: 0.89, green: 0.11, blue: 0.17, alpha: 1)
+
     /// The rest of the trip on the map at once (owner, 12/6: tap the street pill). Recenter or
     /// Back to drive returns to the chase camera.
     @Published private(set) var overview = false

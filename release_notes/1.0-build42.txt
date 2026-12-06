@@ -1,0 +1,3 @@
+A pin now marks the end of the route line on the drive map, with the place's own icon, like a shirt for a clothing store.
+
+When you arrive, Velo tells you which side of the street your destination is on, for example "Arrive at Buck Mason on the right", on screen and out loud.
