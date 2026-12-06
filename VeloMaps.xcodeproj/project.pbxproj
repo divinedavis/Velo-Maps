@@ -79,6 +79,7 @@
 		8AD26158A6F359EC314DE62F /* TurnPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 513621CC0C17E2F7655ECD61 /* TurnPreviewTests.swift */; };
 		8AFEE2FBE8E410AF3D681395 /* HomeSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9342AC12EDD7DE91700AD1C6 /* HomeSearch.swift */; };
 		8B62C0A754AC10D5920B1714 /* cue-in-0-8-miles.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 8F8CB80ABF5E91477657E6B7 /* cue-in-0-8-miles.mp3 */; };
+		8B9BC547C42FB9F5F780DD44 /* silence.caf in Resources */ = {isa = PBXBuildFile; fileRef = 422DAF71C36F4A8AD304A4D0 /* silence.caf */; };
 		8FA8E535E711D5E48ECC86A6 /* cue-in-0-4-miles.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 48A6551BD55FF51C02A8D172 /* cue-in-0-4-miles.mp3 */; };
 		94F29F2FAFB5A13D2A1933A9 /* cue-take-the-ramp-to-ny-9a-north.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 901075BFF9A32C15BBDDE4B2 /* cue-take-the-ramp-to-ny-9a-north.mp3 */; };
 		950264D9179E612DB4FF11BE /* LiveNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B7FDFAD3586C5C50FFD920C /* LiveNavigationTests.swift */; };
@@ -225,6 +226,7 @@
 		3DEF097A90640A9518B05C5D /* cue-in-0-7-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-0-7-miles.mp3"; sourceTree = "<group>"; };
 		3E9955F9BAB403450FF88998 /* HomeStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeStyles.swift; sourceTree = "<group>"; };
 		41813ECBD67C820C8DF8CF98 /* Metrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Metrics.swift; sourceTree = "<group>"; };
+		422DAF71C36F4A8AD304A4D0 /* silence.caf */ = {isa = PBXFileReference; path = silence.caf; sourceTree = "<group>"; };
 		4258D238883C6580B906A6E5 /* WalkCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkCards.swift; sourceTree = "<group>"; };
 		458F1DEBB067862AC19993D8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		48A6551BD55FF51C02A8D172 /* cue-in-0-4-miles.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = "cue-in-0-4-miles.mp3"; sourceTree = "<group>"; };
@@ -459,6 +461,7 @@
 				A9EA014A1B1A9F1B89B4E58F /* Router.swift */,
 				DD48A387561B5C9BA8A43F2E /* Settings.swift */,
 				078988CEAB08C13009F2D027 /* SharedReports.swift */,
+				422DAF71C36F4A8AD304A4D0 /* silence.caf */,
 				2E2739A749881708B3B6DC03 /* SpeedLimitCache.swift */,
 				232859A67D56746938C1074F /* SpeedLimits.swift */,
 				2E57576A11A5A55041C49DF1 /* SpeedLimitSign.swift */,
@@ -772,6 +775,7 @@
 				84ADB5313878296345B5539C /* cue-turn-left-onto-west-79th-street.mp3 in Resources */,
 				E3B26BD9EA4B8BEE2FC8308E /* cue-turn-right-onto-west-72nd-street.mp3 in Resources */,
 				219A2B169E36999219A361E7 /* cue-your-stop-is-next-columbus-av-w-96-st.mp3 in Resources */,
+				8B9BC547C42FB9F5F780DD44 /* silence.caf in Resources */,
 				5B67C5F05913D5B1F61B21FC /* voice_cues.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

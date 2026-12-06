@@ -466,6 +466,7 @@ final class Trip: ObservableObject {
         offRoute = false
         wantsDetour = false
         bannerManeuver = nil
+        promptedID = nil; bannerClose = false   // maneuver ids start over with a new route
         // Distances along the old line no longer apply; the next shared fetch puts other
         // riders' potholes back on the new route.
         potholes = potholes.filter(\.mine).map {
@@ -541,16 +542,22 @@ final class Trip: ObservableObject {
         if settings.voiceGuidance { speak(VoiceCues.line(text)) }
     }
 
-    /// The turn banner appears when the next maneuver is within its time window at the current
-    /// speed, stays up until that maneuver is passed (no flicker if the vehicle slows), and goes
-    /// away once the turn is made (owner, 11/7).
+    /// The coming turn is always on screen, like Apple Maps (owner, 12/6: "I don't see the turn
+    /// directions" — stopped at a light, the speed-based window had hidden it). The voice says
+    /// it, and the banner adds its lanes or green sign (`bannerClose`), when the maneuver comes
+    /// within its time window at the current speed (owner, 11/7), and stays close until passed.
     private func updateBanner() {
         guard let next = nextManeuver else {
             if bannerManeuver != nil { bannerManeuver = nil }
+            if bannerClose { bannerClose = false }
             return
         }
+        if bannerManeuver?.id != next.id {
+            bannerManeuver = next
+            if bannerClose { bannerClose = false }
+        }
         let remaining = next.at - distance
-        if bannerManeuver?.id == next.id {                     // already up: keep until passed
+        if promptedID == next.id {                              // close: keep until passed
             // Banner came up early (highway speed): say it again close to the turn.
             if remindedID != next.id, firstPromptAt - remaining > 0, firstPromptAt > Self.reminderWindow(speed: currentSpeed) * 2,
                remaining <= Self.reminderWindow(speed: currentSpeed) {
@@ -559,17 +566,16 @@ final class Trip: ObservableObject {
             }
             return
         }
-        let show = remaining <= Self.bannerWindow(for: next, speed: currentSpeed)
-        let wanted = show ? next : nil
-        if wanted?.id != bannerManeuver?.id {
-            bannerManeuver = wanted
-            // Voice guidance: say the turn once, as its banner appears.
-            if let m = wanted {
-                firstPromptAt = remaining
-                if settings.voiceGuidance { say(VoiceCues.turn(remaining: remaining, instruction: m.instruction)) }
-            }
-        }
+        guard remaining <= Self.bannerWindow(for: next, speed: currentSpeed) else { return }
+        // Voice guidance: say the turn once, as it comes close; lanes and sign show from here.
+        promptedID = next.id
+        bannerClose = true
+        firstPromptAt = remaining
+        if settings.voiceGuidance { say(VoiceCues.turn(remaining: remaining, instruction: next.instruction)) }
     }
+    /// The banner's maneuver is within its time window: lanes or the green sign show.
+    @Published private(set) var bannerClose = false
+    private var promptedID: Int?
 
     private func say(_ line: VoiceLine) {
         guard !walking, !paused else { return }   // no speech in paused previews/tests
@@ -636,6 +642,7 @@ final class Trip: ObservableObject {
     func useRoute(_ newRoute: Route) {
         route = newRoute
         bannerManeuver = nil   // maneuver ids restart per route
+        promptedID = nil; bannerClose = false   // maneuver ids start over with a new route
         stopAlertFired = false
         spokenPotholes = []
         reports = []
@@ -648,6 +655,7 @@ final class Trip: ObservableObject {
     func restart() {
         distance = 0
         bannerManeuver = nil
+        promptedID = nil; bannerClose = false   // maneuver ids start over with a new route
         stopAlertFired = false
         spokenPotholes = []
         startedAt = Date()

@@ -86,10 +86,13 @@ struct TurnBannerTimingTests {
         #expect(abs(Trip.bannerWindow(for: city, speed: 80 / 2.23694) - 2 * mile) < 1)   // faster: still 2
     }
 
-    @Test func hiddenWhenFarShownWhenCloseGoneAfterTheTurn() {
-        #expect(trip(["turnAhead": "400"]).bannerManeuver == nil)
-        #expect(trip(["turnAhead": "60"]).bannerManeuver?.street == "W 96 St")
-        #expect(trip(["turnPassed": "30"]).bannerManeuver == nil)
+    /// Always the coming turn (owner, 12/6); its lanes/sign only once close; gone after the turn.
+    @Test func alwaysShownCloseOnlyNearGoneAfterTheTurn() {
+        let far = trip(["turnAhead": "400"])
+        #expect(far.bannerManeuver?.street == "W 96 St" && !far.bannerClose)
+        let near = trip(["turnAhead": "60"])
+        #expect(near.bannerManeuver?.street == "W 96 St" && near.bannerClose)
+        #expect(trip(["turnPassed": "30"]).bannerManeuver?.street != "W 96 St")
     }
 
     @Test func highwaySpeedSpeaksTwiceEarlyAndNearTheTurn() {
@@ -104,8 +107,8 @@ struct TurnBannerTimingTests {
         #expect(exitLines.first?.hasPrefix("In 1.") == true || exitLines.first?.hasPrefix("In 2") == true)
     }
 
-    @Test func fasterSpeedShowsTheBannerEarlier() {
-        #expect(trip(["turnAhead": "200", "speed": "9"]).bannerManeuver == nil)
-        #expect(trip(["turnAhead": "200", "speed": "20"]).bannerManeuver != nil)
+    @Test func fasterSpeedBringsTheLanesAndSignEarlier() {
+        #expect(!trip(["turnAhead": "200", "speed": "9"]).bannerClose)
+        #expect(trip(["turnAhead": "200", "speed": "20"]).bannerClose)
     }
 }

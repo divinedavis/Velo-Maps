@@ -18,7 +18,7 @@ struct SettingsTests {
         var said: [String] = []
         trip.speak = { said.append($0.fallback) }
         trip.advance(by: 12)                       // 108 m at 9 m/s: now inside the 108 m window
-        #expect(trip.bannerManeuver != nil)
+        #expect(trip.bannerClose)
         #expect(said.contains { $0.hasPrefix("In ") && $0.hasSuffix("turn left onto W 96 St") }, "said: \(said)")
     }
 
@@ -27,7 +27,7 @@ struct SettingsTests {
         var said: [String] = []
         trip.speak = { said.append($0.fallback) }
         trip.advance(by: 12)
-        #expect(trip.bannerManeuver != nil)
+        #expect(trip.bannerClose)
         #expect(said.isEmpty)
     }
 

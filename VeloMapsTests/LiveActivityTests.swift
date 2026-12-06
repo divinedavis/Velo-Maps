@@ -177,3 +177,15 @@ struct WidgetPlacesTests {
         #expect(PlacesStore(defaults: d).recents.first?.id == PlacesStore.demoSymphonySpace)
     }
 }
+
+/// The Dynamic Island pops out 500 ft before each turn, once per turn (owner, 12/6).
+struct IslandAlertTests {
+    @Test func popsOutOnceAt500Feet() {
+        #expect(!NavActivityController.shouldAlert(metres: 400, maneuverID: 3, arrived: false, alerted: nil))
+        #expect(NavActivityController.shouldAlert(metres: 150, maneuverID: 3, arrived: false, alerted: nil))
+        #expect(!NavActivityController.shouldAlert(metres: 60, maneuverID: 3, arrived: false, alerted: 3), "once per turn")
+        #expect(NavActivityController.shouldAlert(metres: 140, maneuverID: 4, arrived: false, alerted: 3), "the next turn gets its own")
+        #expect(!NavActivityController.shouldAlert(metres: 10, maneuverID: 4, arrived: true, alerted: 3))
+        #expect(abs(NavActivityController.alertMetres * 3.28084 - 500) < 1)
+    }
+}

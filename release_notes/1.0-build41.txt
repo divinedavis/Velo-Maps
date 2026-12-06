@@ -12,6 +12,8 @@ When another app is also showing in the Dynamic Island, like music, Velo's side 
 
 In tunnels, where there's no GPS, Velo no longer races your car ahead to the far end. It slows its guess down and waits, and the moment GPS comes back it puts you where you really are, instead of thinking you've left the route and rerouting over and over.
 
-A street that just bends no longer gets a "Keep left" or "Keep right" with a lane lit up. Unnamed ramps now say where they lead instead of "Road".
+Your next turn is now always on screen, even when it's far off or you're stopped at a light. The lane guidance and green highway sign join it as the turn gets close. A street that just bends no longer gets a "Keep left" or "Keep right" with a lane lit up. Unnamed ramps now say where they lead instead of "Road".
 
 The trip card now has two pills at the bottom: your arrival time, and End ride.
+
+When Velo is in the background, the Dynamic Island now opens up by itself 500 feet before each turn, so you can glance at it without unlocking.

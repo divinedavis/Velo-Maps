@@ -12,6 +12,16 @@ final class NavActivityController {
     private var throttle = NavActivityThrottle()
     private var loop: Task<Void, Never>?
     private weak var trip: Trip?
+    /// The turn the Dynamic Island last popped out for (once per turn).
+    private var alertedManeuver: Int?
+
+    /// 500 ft before each turn the Dynamic Island opens up by itself (owner, 12/6), the way
+    /// Apple Maps does: an ActivityKit alert update. Only while Velo is in the background
+    /// (that's when the island shows); silent, since the voice already says the turn.
+    nonisolated static let alertMetres: Double = 152.4
+    nonisolated static func shouldAlert(metres: Double, maneuverID: Int, arrived: Bool, alerted: Int?) -> Bool {
+        !arrived && maneuverID >= 0 && metres <= alertMetres && alerted != maneuverID
+    }
 
     /// The rider can turn Live Activities off per app in Settings.
     static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
@@ -36,6 +46,7 @@ final class NavActivityController {
         let now = Date()
         let state = Self.state(for: trip, now: now)
         throttle = NavActivityThrottle()
+        alertedManeuver = nil
         _ = throttle.shouldSend(state, now: now)
         do {
             activity = try Activity.request(attributes: NavActivityAttributes(destination: trip.route.destination),
@@ -57,6 +68,15 @@ final class NavActivityController {
     func tick(now: Date = Date()) {
         guard let trip, let activity else { return }
         let state = Self.state(for: trip, now: now)
+        if Self.shouldAlert(metres: trip.metresToManeuver, maneuverID: state.maneuverID, arrived: state.arrived, alerted: alertedManeuver) {
+            alertedManeuver = state.maneuverID
+            _ = throttle.shouldSend(state, now: now)
+            let content = ActivityContent(state: state, staleDate: now.addingTimeInterval(15 * 60))
+            let alert = AlertConfiguration(title: "\(NavDistance.text(trip.metresToManeuver))",
+                                           body: "\(state.instruction)", sound: .named("silence.caf"))
+            Task { await activity.update(content, alertConfiguration: alert) }
+            return
+        }
         guard throttle.shouldSend(state, now: now) else { return }
         let content = ActivityContent(state: state, staleDate: now.addingTimeInterval(15 * 60))
         if state.arrived {

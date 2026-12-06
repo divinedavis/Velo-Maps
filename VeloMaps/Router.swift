@@ -271,10 +271,7 @@ enum Router {
             if type != "arrive" {
                 // No name (ramps, the tunnel helix): say where it goes, or show no label at all —
                 // a pill saying "Road" (owner, 12/6) helps nobody.
-                let sign = (s.destinations ?? "").isEmpty ? nil : HighwaySign(kind: .exit, osrmDestinations: s.destinations!)
-                let label = !street.isEmpty ? street
-                    : ramp ? (type == "off ramp" ? "Exit" : "Ramp") + (sign.flatMap { $0.shields.first ?? $0.destinations.first }.map { " to \($0)" } ?? "")
-                    : sign.flatMap { $0.shields.first ?? $0.destinations.first }.map { "To \($0)" } ?? ""
+                let label = roadLabel(street: street, ramp: ramp, offRamp: type == "off ramp", destinations: s.destinations)
                 let laneCounts = (s.intersections ?? []).dropFirst().compactMap { $0.lanes?.count }
                     + ((i + 1 < steps.count) ? [steps[i + 1].intersections?.first?.lanes?.count].compactMap { $0 } : [])
                 let lanes = laneCounts.max() ?? (motorway ? 2 : 1)
@@ -295,6 +292,24 @@ enum Router {
                           turns: turns, roads: roads, points: points)
         route.duration = r.duration
         return route
+    }
+
+    /// The road label: its name; else, for a ramp "Exit to NY 9A North"; else where the sign
+    /// says it goes ("To I 495 East"); else nothing.
+    static func roadLabel(street: String, ramp: Bool, offRamp: Bool, destinations: String?) -> String {
+        if !street.isEmpty { return street }
+        var goesTo: String?
+        if let d = destinations, !d.isEmpty {
+            let sign = HighwaySign(kind: .exit, osrmDestinations: d)
+            goesTo = sign.shields.first ?? sign.destinations.first
+        }
+        if ramp {
+            let base = offRamp ? "Exit" : "Ramp"
+            if let goesTo { return base + " to " + goesTo }
+            return base
+        }
+        if let goesTo { return "To " + goesTo }
+        return ""
     }
 
     /// "continue" or "new name" with a slight bend, on the same street (or no name on either):

@@ -248,26 +248,23 @@ final class RideScreenUITests: XCTestCase {
         }
     }
 
-    /// The turn banner only appears within ~12 s of a city turn at the current speed, and
-    /// goes away once the turn is made (owner, 11/7).
-    func testTurnBannerIsTimedByDistanceAndSpeed() {
+    /// The coming turn is always on screen (owner, 12/6: "I don't see the turn directions"
+    /// while stopped at a light); its lanes join it within ~12 s of the turn at the current
+    /// speed (owner, 11/7), and after the turn the banner moves on to the next one.
+    func testTurnBannerAlwaysShowsLanesWhenClose() {
         let cases: [([String], Bool, String)] = [
-            (["-turnAhead", "400"], false, "400 m out at 9 m/s is too early"),
+            (["-turnAhead", "400"], false, "400 m out at 9 m/s: the turn, no lanes yet"),
             (["-turnAhead", "60"], true, "60 m out is inside the window"),
-            (["-turnAhead", "200", "-speed", "20"], true, "faster driving opens the window earlier"),
-            (["-turnPassed", "30"], false, "after the turn the banner goes away"),
+            (["-turnAhead", "200", "-speed", "20"], true, "faster driving brings the lanes earlier"),
         ]
-        for (args, visible, why) in cases {
+        for (args, close, why) in cases {
             let app = XCUIApplication()
             app.launchArguments += ["-demo", "bus", "-paused", "YES"] + args
             app.launch()
             XCTAssertTrue(app.staticTexts["next-stop"].waitForExistence(timeout: 10))
             let banner = app.descendants(matching: .any)["turn-banner"]
-            if visible {
-                XCTAssertTrue(banner.waitForExistence(timeout: 3), why)
-            } else {
-                XCTAssertFalse(banner.waitForExistence(timeout: 2), why)
-            }
+            XCTAssertTrue(banner.waitForExistence(timeout: 3), "the coming turn should always show (\(why))")
+            XCTAssertEqual((banner.value as? String) == "With lane guidance", close, why)
             app.terminate()
         }
     }

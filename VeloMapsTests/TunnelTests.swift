@@ -75,3 +75,12 @@ struct TunnelTests {
         #expect(!Router.isBend(type: "continue", modifier: "left", street: "Dyer Avenue", previous: step("Dyer Avenue")))
     }
 }
+
+extension TunnelTests {
+    @Test func unnamedStretchesSayWhereTheyGoOrNothing() {
+        #expect(Router.roadLabel(street: "Dyer Avenue", ramp: false, offRamp: false, destinations: "I 495 East") == "Dyer Avenue")
+        #expect(Router.roadLabel(street: "", ramp: false, offRamp: false, destinations: "I 495 East: 36th Street") == "To I 495 East")
+        #expect(Router.roadLabel(street: "", ramp: true, offRamp: true, destinations: "West 96th Street") == "Exit to West 96th Street")
+        #expect(Router.roadLabel(street: "", ramp: false, offRamp: false, destinations: nil) == "")
+    }
+}

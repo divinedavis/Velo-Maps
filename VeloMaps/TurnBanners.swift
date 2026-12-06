@@ -109,7 +109,10 @@ struct TurnBannerLanes: View {
                     }
                     Spacer(minLength: 0)
                 }
-                if let sign = m.sign {
+                // The green sign and lanes once the turn is close (its timing window); before
+                // that the banner is just the turn and how far it is (owner, 12/6).
+                if !trip.bannerClose {
+                } else if let sign = m.sign {
                     HighwaySignView(sign: sign, style: trip.signStyle, left: m.icon.contains("left"))
                 } else {
                 HStack(spacing: 6) {
@@ -127,6 +130,7 @@ struct TurnBannerLanes: View {
             .padding(14)
             .readableGlass(in: .rect(cornerRadius: 30))
             .accessibilityElement(children: .combine)
+            .accessibilityValue(trip.bannerClose ? "With lane guidance" : "")
             .accessibilityIdentifier("turn-banner")
         }
     }
